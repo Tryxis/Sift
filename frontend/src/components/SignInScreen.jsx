@@ -201,7 +201,7 @@ function NavBar({ onSignIn, onContinueAsGuest }) {
           aria-expanded={menuOpen}
           aria-controls="landing-menu"
           aria-label="Menu"
-          className="ml-auto flex h-11 w-11 items-center justify-center rounded-well border border-border-strong md:hidden"
+          className="ml-1 flex h-11 w-11 items-center justify-center rounded-well border border-border-strong md:hidden"
         >
           {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
         </button>
@@ -235,7 +235,7 @@ function FeatureCard({ id, title, line, picture, children }) {
     <article id={id} className="flex min-w-0 scroll-mt-24 flex-col">
       <h3 className="text-xl font-medium tracking-[-0.02em]">{title}</h3>
       <p className="mt-2 text-[17px]">{line}</p>
-      <div className="ui mt-6 h-[300px] overflow-hidden rounded-card bg-[#d9ccb7] p-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-56px),transparent)] sm:h-[340px] sm:p-6" role="img" aria-label={picture}>
+      <div className="ui mt-6 h-[300px] overflow-hidden rounded-card bg-[hsl(var(--preview-background))] p-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-56px),transparent)] sm:h-[340px] sm:p-6" role="img" aria-label={picture}>
         {children}
       </div>
     </article>
@@ -276,7 +276,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
             </div>
           </div>
           <div
-            className="ui relative mx-auto mt-8 min-h-[260px] w-full max-w-[1280px] flex-1 overflow-hidden rounded-card bg-[#d9ccb7] [mask-image:linear-gradient(to_bottom,#000_82%,transparent)] sm:mt-12"
+            className="ui relative mx-auto mt-8 min-h-[260px] w-full max-w-[1280px] flex-1 overflow-hidden rounded-card bg-[hsl(var(--preview-background))] [mask-image:linear-gradient(to_bottom,#000_82%,transparent)] sm:mt-12"
             role="img"
             aria-label={`Sift's Play next queue from the demo library: ${demo.queue.map((game) => game.name).join(", ")}`}
           >
@@ -474,7 +474,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
         </section>
       </main>
 
-      <footer className="bg-[#070605] px-6 pb-8 pt-8 lg:px-20">
+      <footer className="bg-abyss px-6 pb-8 pt-8 lg:px-20">
         <div className="mx-auto max-w-[1280px]">
           <div className="flex flex-col gap-3 border-t border-border pt-6 text-[13px] text-dim sm:flex-row sm:items-center sm:justify-between">
             <p>&copy; 2026 Sift. Free, ad-free and not affiliated with Valve or Steam. Game art from the Steam store.</p>

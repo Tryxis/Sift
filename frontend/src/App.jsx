@@ -9,6 +9,7 @@ import { SignInScreen } from "@/components/SignInScreen";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ToastProvider } from "@/components/ui/toast";
 import { SessionContext, useSession } from "@/hooks/useSession";
+import { ThemeProvider } from "@/hooks/useTheme";
 import { useLibrary } from "@/hooks/useLibrary";
 import { recordRecentProfile } from "@/lib/recentProfiles";
 
@@ -80,15 +81,17 @@ export default function App() {
 
   return (
     <ToastProvider>
-      <SessionContext.Provider value={session}>
-        <div className="relative min-h-screen overflow-x-clip">
-          {/* Keyed by user so nothing from one session carries into the next. */}
-          {isIn && <Sift key={session.steamId} session={session} />}
-          {session.status === "signedOut" && (
-            <SignInScreen onSignIn={session.signIn} onContinueAsGuest={session.continueAsGuest} />
-          )}
-        </div>
-      </SessionContext.Provider>
+      <ThemeProvider>
+        <SessionContext.Provider value={session}>
+          <div className="relative min-h-screen overflow-x-clip">
+            {/* Keyed by user so nothing from one session carries into the next. */}
+            {isIn && <Sift key={session.steamId} session={session} />}
+            {session.status === "signedOut" && (
+              <SignInScreen onSignIn={session.signIn} onContinueAsGuest={session.continueAsGuest} />
+            )}
+          </div>
+        </SessionContext.Provider>
+      </ThemeProvider>
     </ToastProvider>
   );
 }

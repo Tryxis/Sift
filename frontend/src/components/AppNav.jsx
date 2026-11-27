@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Activity, ArrowLeftRight, BarChart3, Heart, History, Keyboard, LayoutGrid, MoreHorizontal, Search, SkipForward } from "lucide-react";
+import { Activity, ArrowLeftRight, BarChart3, Heart, History, Keyboard, LayoutGrid, MoreHorizontal, Palette, Search, SkipForward } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { STATUSES, STATUS_META } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { ProfileSearch } from "./ProfileSearch";
 import { SessionControls, SiftLogo } from "./AppHeader";
+import { ThemePicker } from "./ThemePicker";
 
 /** The library's pages, in rail order. "library" is All games, listed with the statuses. */
 export const PAGES = [
@@ -163,13 +164,26 @@ export function AppRail({
           <kbd className="ml-auto rounded border border-border-strong px-1.5 font-mono text-[13px]">?</kbd>
         </button>
         <div className="flex items-center gap-2.5 rounded-xl border border-border p-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-2 font-display text-sm text-muted-foreground">
-            {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" className="h-full w-full object-cover" /> : profile.personaName.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{profile.personaName}</span>
-            <span className="block text-[13px] text-dim">{profile.isOwn ? (profile.isGuest ? "Guest demo" : "Signed in") : "Read-only"}</span>
-          </span>
+          <ThemePicker
+            align="start"
+            trigger={
+              <button
+                type="button"
+                aria-label={`Change theme for ${profile.personaName}`}
+                title="Change color theme"
+                className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card-2 font-display text-sm text-muted-foreground">
+                  {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" className="h-full w-full object-cover" /> : profile.personaName.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{profile.personaName}</span>
+                  <span className="block text-[13px] text-dim">{profile.isOwn ? (profile.isGuest ? "Guest demo" : "Signed in") : "Read-only"}</span>
+                </span>
+                <Palette className="h-4 w-4 shrink-0 text-dim transition-colors group-hover:text-accent" aria-hidden="true" />
+              </button>
+            }
+          />
           <SessionControls compact align="start" />
         </div>
       </div>

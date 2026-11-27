@@ -31,6 +31,7 @@
     --accent: 40 51% 57%;
     --accent-hover: 40 64% 69%;
     --accent-foreground: 30 20% 4%;
+    --preview-background: 36 29% 78%;
 
     --status-backlog: 33 5% 54%;
     --status-playing: 40 51% 57%;
@@ -39,6 +40,166 @@
     --status-abandoned: 28 8% 52%;
     --status-problem: 11 64% 58%;
     --status-na: 33 6% 35%;
+
+    color-scheme: dark;
+  }
+
+  :root[data-theme="deep-ocean"] {
+    --background: 225 59% 11%;
+    --card: 225 40% 18%;
+    --card-2: 223 34% 23%;
+    --rail: 222 48% 12%;
+    --popover: 225 40% 18%;
+    --abyss: 225 60% 7%;
+    --foreground: 207 35% 94%;
+    --muted: 222 33% 22%;
+    --muted-foreground: 215 21% 76%;
+    --dim: 217 22% 68%;
+    --border: 217 37% 24%;
+    --border-strong: 213 24% 43%;
+    --ring: 179 44% 55%;
+    --primary: 207 35% 94%;
+    --primary-foreground: 225 59% 11%;
+    --accent: 179 44% 55%;
+    --accent-hover: 179 55% 67%;
+    --accent-foreground: 225 59% 11%;
+    --preview-background: 213 30% 32%;
+
+    --status-backlog: 217 22% 68%;
+    --status-playing: 179 44% 55%;
+    --status-completed: 134 34% 67%;
+    --status-completed-before: 179 44% 55%;
+    --status-abandoned: 280 10% 66%;
+    --status-problem: 4 72% 68%;
+    --status-na: 213 24% 43%;
+
+    color-scheme: dark;
+  }
+
+  :root[data-theme="warm-tide"] {
+    --background: 37 36% 90%;
+    --card: 37 48% 95%;
+    --card-2: 37 32% 86%;
+    --rail: 35 25% 86%;
+    --popover: 37 48% 95%;
+    --abyss: 37 27% 82%;
+    --foreground: 212 15% 22%;
+    --muted: 37 32% 86%;
+    --muted-foreground: 207 11% 39%;
+    --dim: 206 10% 44%;
+    --border: 36 18% 78%;
+    --border-strong: 37 11% 69%;
+    --ring: 14 100% 57%;
+    --primary: 212 15% 22%;
+    --primary-foreground: 37 36% 90%;
+    --accent: 14 100% 57%;
+    --accent-hover: 15 85% 46%;
+    --accent-foreground: 32 100% 97%;
+    --preview-background: 183 26% 57%;
+
+    --status-backlog: 206 10% 44%;
+    --status-playing: 14 100% 57%;
+    --status-completed: 183 26% 57%;
+    --status-completed-before: 197 38% 44%;
+    --status-abandoned: 28 10% 47%;
+    --status-problem: 15 85% 46%;
+    --status-na: 37 11% 69%;
+
+    color-scheme: light;
+  }
+
+  :root[data-theme="mulberry"] {
+    --background: 222 58% 27%;
+    --card: 223 49% 29%;
+    --card-2: 241 33% 34%;
+    --rail: 221 61% 21%;
+    --popover: 223 49% 29%;
+    --abyss: 222 59% 16%;
+    --foreground: 287 36% 95%;
+    --muted: 226 40% 27%;
+    --muted-foreground: 242 25% 76%;
+    --dim: 243 21% 68%;
+    --border: 237 31% 34%;
+    --border-strong: 271 18% 38%;
+    --ring: 336 52% 50%;
+    --primary: 287 36% 95%;
+    --primary-foreground: 222 58% 27%;
+    --accent: 336 52% 50%;
+    --accent-hover: 336 64% 60%;
+    --accent-foreground: 0 0% 100%;
+    --preview-background: 269 35% 32%;
+
+    --status-backlog: 243 21% 68%;
+    --status-playing: 336 52% 50%;
+    --status-completed: 134 34% 67%;
+    --status-completed-before: 319 40% 37%;
+    --status-abandoned: 271 18% 55%;
+    --status-problem: 0 76% 70%;
+    --status-na: 271 18% 38%;
+
+    color-scheme: dark;
+  }
+
+  :root[data-theme="redline"] {
+    --background: 0 0% 0%;
+    --card: 0 71% 5%;
+    --card-2: 0 76% 11%;
+    --rail: 0 56% 2%;
+    --popover: 0 71% 5%;
+    --abyss: 0 0% 0%;
+    --foreground: 0 26% 93%;
+    --muted: 0 79% 6%;
+    --muted-foreground: 0 21% 72%;
+    --dim: 0 11% 56%;
+    --border: 0 73% 13%;
+    --border-strong: 0 63% 18%;
+    --ring: 0 100% 50%;
+    --primary: 0 26% 93%;
+    --primary-foreground: 0 0% 0%;
+    --accent: 0 100% 50%;
+    --accent-hover: 0 100% 60%;
+    --accent-foreground: 0 0% 100%;
+    --preview-background: 0 100% 26%;
+
+    --status-backlog: 0 11% 56%;
+    --status-playing: 0 100% 50%;
+    --status-completed: 134 34% 67%;
+    --status-completed-before: 0 98% 37%;
+    --status-abandoned: 0 21% 72%;
+    --status-problem: 0 100% 60%;
+    --status-na: 0 100% 26%;
+
+    color-scheme: dark;
+  }
+
+  :root[data-theme="heritage"] {
+    --background: 0 100% 9%;
+    --card: 0 86% 14%;
+    --card-2: 0 86% 23%;
+    --rail: 0 100% 7%;
+    --popover: 0 86% 14%;
+    --abyss: 0 100% 5%;
+    --foreground: 50 40% 89%;
+    --muted: 0 78% 13%;
+    --muted-foreground: 49 18% 76%;
+    --dim: 64 10% 69%;
+    --border: 0 86% 23%;
+    --border-strong: 94 6% 46%;
+    --ring: 50 40% 89%;
+    --primary: 50 40% 89%;
+    --primary-foreground: 0 100% 9%;
+    --accent: 50 40% 89%;
+    --accent-hover: 50 40% 95%;
+    --accent-foreground: 0 100% 9%;
+    --preview-background: 94 6% 46%;
+
+    --status-backlog: 64 10% 69%;
+    --status-playing: 94 6% 46%;
+    --status-completed: 88 26% 65%;
+    --status-completed-before: 50 40% 89%;
+    --status-abandoned: 88 8% 56%;
+    --status-problem: 8 58% 62%;
+    --status-na: 94 6% 46%;
 
     color-scheme: dark;
   }

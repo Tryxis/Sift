@@ -6,13 +6,13 @@ import { USING_MOCK_API } from "@/lib/api";
 import { useSessionContext } from "@/hooks/useSession";
 import { cn } from "@/lib/utils";
 
-/** Sift's mark: three sorted bars, gold for what you're playing. */
+/** Sift's mark: three sorted bars, coloured by the active theme. */
 export function SiftMark({ className = "h-6 w-6" }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <rect x="2" y="4" width="20" height="3.2" rx="1.6" fill="#c9a45a" />
-      <rect x="2" y="10.4" width="14" height="3.2" rx="1.6" fill="#e9dcc0" />
-      <rect x="2" y="16.8" width="8" height="3.2" rx="1.6" fill="#8f8a84" />
+      <rect x="2" y="4" width="20" height="3.2" rx="1.6" fill="hsl(var(--accent))" />
+      <rect x="2" y="10.4" width="14" height="3.2" rx="1.6" fill="hsl(var(--foreground))" />
+      <rect x="2" y="16.8" width="8" height="3.2" rx="1.6" fill="hsl(var(--muted-foreground))" />
     </svg>
   );
 }
