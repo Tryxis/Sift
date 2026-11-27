@@ -1,8 +1,8 @@
 export function formatHours(minutes) {
   if (!minutes) return "Unplayed";
   const hours = minutes / 60;
-  if (hours < 1) return `${minutes} min`;
-  return `${hours < 10 ? hours.toFixed(1) : Math.round(hours).toLocaleString()} hrs`;
+  if (hours < 1) return `${minutes}m`;
+  return `${hours < 10 ? hours.toFixed(1) : Math.round(hours).toLocaleString()}h`;
 }
 
 export function totalHours(games) {

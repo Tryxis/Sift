@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppWindow, Search, X, LayoutGrid, List, Rows3, SlidersHorizontal, Sparkles } from "lucide-react";
+import { AppWindow, ChevronDown, Search, X, LayoutGrid, List, Rows3, SlidersHorizontal, Sparkles } from "lucide-react";
 import { configurationKey, createFilterConfiguration, useGameFilters } from "@/hooks/useGameFilters";
 import { inversePatch } from "@/hooks/useLibrary";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -7,15 +7,18 @@ import { useSavedViews } from "@/hooks/useSavedViews";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { queueOf } from "@/lib/queue";
-import { readViewFromUrl, writeViewToUrl } from "@/lib/viewUrl";
+import { readPageFromUrl, readViewFromUrl, writePageToUrl, writeViewToUrl } from "@/lib/viewUrl";
 import { PRESET_VIEWS } from "@/lib/presets";
-import { STATUSES, STATUS_META, isCountable } from "@/lib/status";
+import { STATUSES, STATUS_META, getStatusMeta, isCountable } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { ActivityTab } from "./ActivityTab";
 import { BulkActionsBar } from "./BulkActionsBar";
 import { CompareTab } from "./CompareTab";
 import { DataMenu } from "./DataMenu";
-import { FilterBar } from "./FilterBar";
+import { ActiveFilters } from "./ActiveFilters";
+import { AppRail, MobileTabBar, MobileTopBar, PAGE_LABELS } from "./AppNav";
+import { SortMenu } from "./FilterBar";
+import { FiltersPanel } from "./FiltersPanel";
 import { GameActionsProvider } from "./GameActions";
 import { GameDetailsDialog } from "./GameDetailsDialog";
 import { GameGrid } from "./GameGrid";
@@ -26,15 +29,16 @@ import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { MetricsDashboard } from "./MetricsDashboard";
 import { Pagination } from "./Pagination";
 import { PlayNext } from "./PlayNext";
+import { PlayingNow } from "./PlayingNow";
 import { ProfileSummary } from "./ProfileSummary";
 import { SavedViewsMenu, SaveViewForm } from "./SavedViewsMenu";
 import { StatsPanel } from "./StatsPanel";
-import { StatusFilter } from "./StatusFilter";
+import { SiteFooter } from "./SiteFooter";
 import { WishlistTab } from "./WishlistTab";
 
 const TABS = [
   ["library", "Library"],
-  ["play-next", "Play Next"],
+  ["play-next", "Play next"],
   ["activity", "Activity"],
   ["history", "History"],
   ["wishlist", "Wishlist"],
@@ -60,24 +64,19 @@ function readPresentation() {
 }
 
 function PresentationToggle({ value, onChange }) {
-  const index = PRESENTATIONS.findIndex(([id]) => id === value);
   return (
-    <div className="relative grid h-8 w-56 grid-cols-3 overflow-hidden rounded-well border border-border-strong bg-abyss" role="group" aria-label="Game presentation">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-status-playing/30 transition-transform duration-200 ease-out"
-        style={{ transform: `translateX(${index * 100}%)` }}
-      />
+    <div className="flex rounded-well border border-border-strong p-[3px]" role="group" aria-label="Layout">
       {PRESENTATIONS.map(([id, label, Icon, key]) => (
         <button
           key={id}
           type="button"
           aria-pressed={value === id}
+          aria-label={label}
           onClick={() => onChange(id)}
           title={`${label} (${key})`}
-          className={`relative z-10 flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${value === id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+          className={`flex h-[30px] w-[34px] items-center justify-center rounded-[7px] transition-colors ${value === id ? "bg-card-2 text-foreground" : "text-dim hover:text-foreground"}`}
         >
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </button>
       ))}
     </div>
@@ -86,7 +85,7 @@ function PresentationToggle({ value, onChange }) {
 
 function SearchField({ value, onChange }) {
   return (
-    <div className="relative min-w-0 flex-1">
+    <div className="relative min-w-0 flex-1 basis-full sm:basis-60 lg:max-w-[360px]">
       <label htmlFor="game-search" className="sr-only">Search games</label>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <input
@@ -99,8 +98,8 @@ function SearchField({ value, onChange }) {
           if (value) onChange("");
           else event.currentTarget.blur();
         }}
-        placeholder="Search your games"
-        className="h-10 w-full rounded-well border border-border-strong bg-abyss py-2 pl-9 pr-10 text-base text-foreground placeholder:text-muted-foreground/70 focus-visible:border-muted-foreground/60 sm:h-9 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+        placeholder="Search games"
+        className="h-11 w-full rounded-well border border-border bg-card py-2 pl-9 pr-10 text-base text-foreground placeholder:text-dim focus-visible:border-dim sm:h-10 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
@@ -112,7 +111,7 @@ function SearchField({ value, onChange }) {
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : (
-        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border-strong px-1.5 text-[11px] text-muted-foreground sm:block">/</kbd>
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border-strong px-1.5 font-mono text-[13px] text-dim sm:block">/</kbd>
       )}
     </div>
   );
@@ -183,14 +182,15 @@ function NonGamesBanner({ games, onOpen, onMarkNotApplicable, onDismiss }) {
   );
 }
 
-export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, onOpenProfile, onGoHome, homeLabel, onResync, onUpdateGame, onUpdateGames }) {
+export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, isGuest = false, notices = null, onSearch, isBusy, onOpenProfile, onGoHome, homeLabel, onResync, onUpdateGame, onUpdateGames }) {
   const toast = useToast();
   const [urlView] = useState(readViewFromUrl);
   const filters = useGameFilters(library.games);
   const savedViews = useSavedViews(library.profile.steamId, filters, { restoreSelection: !urlView, readOnly });
-  const [activeTab, setActiveTab] = useState("library");
+  const [activeTab, setActiveTab] = useState(() => readPageFromUrl(TABS.map(([id]) => id)) ?? "library");
+  useEffect(() => writePageToUrl(activeTab), [activeTab]);
   const [presentation, setPresentationState] = useState(readPresentation);
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [isSavingView, setIsSavingView] = useState(false);
   const [activePresetId, setActivePresetId] = useState(null);
   const [detailsAppId, setDetailsAppId] = useState(null);
@@ -305,20 +305,18 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, o
 
   const goToTab = (tab) => {
     setActiveTab(tab);
-    document.getElementById(`view-tab-${tab}`)?.focus();
+    window.scrollTo({ top: 0 });
   };
 
-  const handleTabKeyDown = (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const ids = TABS.map(([id]) => id);
-    const currentIndex = ids.indexOf(activeTab);
-    const nextTab = event.key === "Home"
-      ? ids[0]
-      : event.key === "End"
-        ? ids[ids.length - 1]
-        : ids[(currentIndex + (event.key === "ArrowRight" ? 1 : -1) + ids.length) % ids.length];
-    goToTab(nextTab);
+  const showStatus = (status) => {
+    setActivePresetId(null);
+    if (savedViews.selectedView) savedViews.deselect();
+    filters.showOnlyStatus(status);
+  };
+
+  const showPlaying = () => {
+    showStatus("Playing");
+    requestAnimationFrame(() => document.getElementById("library-results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   // ---- Bulk selection (table) — only games still in the filtered list count ----
@@ -413,253 +411,249 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, o
       `${nonGames.length} ${nonGames.length === 1 ? "item" : "items"} → Other`
     );
 
+  const shownStatus = filters.excludedStatuses.length === 0 && filters.selectedStatuses.length === 1 ? filters.selectedStatuses[0] : null;
+  const statusIsCustom = !shownStatus && (filters.selectedStatuses.length > 0 || filters.excludedStatuses.length > 0);
+  const listTitle = activeTab === "library"
+    ? shownStatus ? getStatusMeta(shownStatus).label : statusIsCustom ? "Filtered games" : "All games"
+    : PAGE_LABELS[activeTab];
+  const filterButtonCount = secondaryFilterCount - (filters.sortColumn ? 1 : 0);
+
   return (
     <GameActionsProvider value={actions}>
-      <ProfileSummary
-        profile={{ ...library.profile, gameCount: countedGames.length }}
-        onResync={onResync}
-        isSyncing={isSyncing}
-        readOnly={readOnly}
-        onGoHome={onGoHome}
-        homeLabel={homeLabel}
-        actions={
-          <DataMenu
-            library={library}
-            onShowShortcuts={() => setShowShortcuts(true)}
-            onApplyImport={readOnly ? undefined : (changes) => updateGamesWithUndo(changes, `Imported changes to ${changes.length} games`)}
+      <div className="min-h-screen lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:bg-[linear-gradient(90deg,hsl(var(--rail))_255px,hsl(var(--border))_255px_256px,transparent_256px)]">
+        <AppRail
+          activeTab={activeTab}
+          onTab={goToTab}
+          statusCounts={filters.statusCounts}
+          selectedStatuses={filters.selectedStatuses}
+          excludedStatuses={filters.excludedStatuses}
+          onShowStatus={showStatus}
+          savedViews={savedViews}
+          presets={PRESET_VIEWS}
+          activePresetId={activePresetId}
+          onSelectView={(id) => { setActivePresetId(null); savedViews.select(id); goToTab("library"); }}
+          onApplyPreset={(preset) => { applyPreset(preset); goToTab("library"); }}
+          profile={{ ...library.profile, isOwn: !readOnly, isGuest }}
+          onSearch={onSearch}
+          isBusy={isBusy}
+          onShowShortcuts={() => setShowShortcuts(true)}
+        />
+
+        <div className="min-w-0">
+          <MobileTopBar onSearch={onSearch} isBusy={isBusy} />
+          {notices}
+          <ProfileSummary
+            profile={{ ...library.profile, gameCount: countedGames.length }}
+            games={countedGames}
+            onResync={onResync}
+            isSyncing={isSyncing}
+            readOnly={readOnly}
+            onGoHome={onGoHome}
+            homeLabel={homeLabel}
+            actions={
+              <DataMenu
+                library={library}
+                onShowShortcuts={() => setShowShortcuts(true)}
+                onApplyImport={readOnly ? undefined : (changes) => updateGamesWithUndo(changes, `Imported changes to ${changes.length} games`)}
+              />
+            }
           />
-        }
-      />
-      {!newBannerDismissed && <NewGamesBanner games={newGames} onOpen={setDetailsAppId} onDismiss={() => setNewBannerDismissed(true)} />}
-      <NonGamesBanner games={readOnly ? [] : nonGames} onOpen={setDetailsAppId} onMarkNotApplicable={markNonGamesNotApplicable} onDismiss={dismissNonGames} />
 
-      <section className="relative z-10">
-        <div
-          className="-mx-5 mb-5 flex gap-1 overflow-x-auto border-b border-border px-5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
-          role="tablist"
-          aria-label="Library views"
-          onKeyDown={handleTabKeyDown}
-        >
-          {TABS.map(([tab, label]) => (
-            <button
-              key={tab}
-              id={`view-tab-${tab}`}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab}
-              aria-controls={`view-panel-${tab}`}
-              tabIndex={activeTab === tab ? 0 : -1}
-              onClick={() => setActiveTab(tab)}
-              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition-colors ${
-                activeTab === tab
-                  ? "border-foreground text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+          <div className="px-4 pb-28 lg:px-10 lg:pb-12">
+            {!newBannerDismissed && <NewGamesBanner games={newGames} onOpen={setDetailsAppId} onDismiss={() => setNewBannerDismissed(true)} />}
+            <NonGamesBanner games={readOnly ? [] : nonGames} onOpen={setDetailsAppId} onMarkNotApplicable={markNonGamesNotApplicable} onDismiss={dismissNonGames} />
 
-        {activeTab === "library" && (
-          <StatsPanel
-            games={countedScopedGames}
-            libraryCount={countedGames.length}
-            inViewCount={filters.filteredGames.filter(isCountable).length}
-            selectedStatuses={filters.selectedStatuses}
-            onToggleStatus={filters.toggleStatus}
-            isScoped={filters.scopeFilterCount > 0}
-            className="mb-6"
-          />
-        )}
-
-        {FILTERED_TABS.has(activeTab) && (
-          <div className="mb-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <SearchField value={filters.searchQuery} onChange={filters.setSearchQuery} />
-              <Button
-                variant={secondaryFilterCount ? "outline" : "dashed"}
-                size="sm"
-                className="h-10 shrink-0 rounded-well sm:hidden"
-                aria-expanded={showMobileFilters}
-                aria-controls="secondary-filters"
-                onClick={() => setShowMobileFilters((shown) => !shown)}
-                aria-label={`Filters and sort${secondaryFilterCount ? `, ${secondaryFilterCount} active` : ""}`}
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                {secondaryFilterCount > 0 && <span className="tabular-nums">{secondaryFilterCount}</span>}
-              </Button>
-              <SavedViewsMenu
-                savedViews={{ ...savedViews, select: (id) => { setActivePresetId(null); return savedViews.select(id); } }}
-                activePreset={activePreset}
-                isModified={isModified}
-                onApplyPreset={applyPreset}
-                onClose={clearAll}
-                onStartSave={() => setIsSavingView(true)}
-                onCopyLink={copyLink}
-                readOnly={readOnly}
-                className="max-w-[8rem] shrink-0 px-3 sm:max-w-[16rem]"
-              />
-            </div>
-
-            {isSavingView && !readOnly && (
-              <SaveViewForm
-                defaultName={activePreset ? `${activePreset.name} (mine)` : ""}
-                onSave={async (name) => {
-                  const saved = await savedViews.saveAs(name);
-                  if (saved) setActivePresetId(null);
-                  return saved;
-                }}
-                onCancel={() => setIsSavingView(false)}
-              />
+            {activeTab === "library" && (
+              <>
+                <StatsPanel
+                  games={countedScopedGames}
+                  libraryCount={countedGames.length}
+                  inViewCount={filters.filteredGames.filter(isCountable).length}
+                  selectedStatuses={filters.selectedStatuses}
+                  onToggleStatus={filters.toggleStatus}
+                  isScoped={filters.scopeFilterCount > 0}
+                />
+                <PlayingNow games={countedGames} onSeeAll={showPlaying} />
+              </>
             )}
 
-            {activeTab !== "play-next" && (
-              <StatusFilter
-                selectedStatuses={filters.selectedStatuses}
-                excludedStatuses={filters.excludedStatuses}
-                counts={filters.statusCounts}
-                onCycle={filters.cycleStatus}
-                onClear={filters.clearStatuses}
-              />
+            {FILTERED_TABS.has(activeTab) && (
+              <div className={activeTab === "library" ? "mt-10" : "mt-8"}>
+                <div className="sticky top-14 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-2.5 lg:top-0 lg:-mx-10 lg:gap-2.5 lg:px-10 lg:py-3">
+                  <div className="mr-1 flex basis-full items-baseline gap-2 sm:basis-auto">
+                    <h2 className="whitespace-nowrap text-xl font-medium tracking-[-0.02em] lg:text-2xl">{listTitle}</h2>
+                    {activeTab !== "play-next" && (
+                      <span className="font-mono text-sm tabular-nums text-dim" aria-label={`${filters.filteredCount} games`}>
+                        {filters.filteredCount.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <SearchField value={filters.searchQuery} onChange={filters.setSearchQuery} />
+                  {activeTab !== "play-next" && (
+                    <Button variant="outline" size="sm" className="flex-1 sm:hidden" aria-haspopup="dialog" onClick={() => setShowFilters(true)}>
+                      Status: <strong className="font-medium">{shownStatus ? getStatusMeta(shownStatus).label : statusIsCustom ? "Custom" : "All"}</strong>
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1 sm:flex-none"
+                    aria-haspopup="dialog"
+                    onClick={() => setShowFilters(true)}
+                    aria-label={`Filters${filterButtonCount ? `, ${filterButtonCount} active` : ""}`}
+                  >
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                    Filters
+                    {filterButtonCount > 0 && <span className="rounded-[5px] bg-foreground px-1.5 font-mono text-[13px] tabular-nums text-background">{filterButtonCount}</span>}
+                  </Button>
+                  <SavedViewsMenu
+                    savedViews={{ ...savedViews, select: (id) => { setActivePresetId(null); return savedViews.select(id); } }}
+                    activePreset={activePreset}
+                    isModified={isModified}
+                    onApplyPreset={applyPreset}
+                    onClose={clearAll}
+                    onStartSave={() => setIsSavingView(true)}
+                    onCopyLink={copyLink}
+                    readOnly={readOnly}
+                    className="max-w-[10rem] shrink-0 px-3 sm:max-w-[16rem]"
+                  />
+                  {activeTab === "library" && (
+                    <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+                      <SortMenu sortColumn={filters.sortColumn} sortDirection={filters.sortDirection} onSortChange={filters.setSort} />
+                      <div className="ml-auto hidden sm:block">
+                        <PresentationToggle value={presentation} onChange={setPresentation} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {isSavingView && !readOnly && (
+                  <div className="mt-4">
+                    <SaveViewForm
+                      defaultName={activePreset ? `${activePreset.name} (mine)` : ""}
+                      onSave={async (name) => {
+                        const saved = await savedViews.saveAs(name);
+                        if (saved) setActivePresetId(null);
+                        return saved;
+                      }}
+                      onCancel={() => setIsSavingView(false)}
+                    />
+                  </div>
+                )}
+
+                <ActiveFilters filters={filters} onClearAll={clearAll} />
+
+                {savedViews.error && (
+                  <p role="alert" className="mt-4 flex items-start justify-between gap-3 text-sm text-status-problem">
+                    {savedViews.error}
+                    <button type="button" onClick={savedViews.dismissError} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </p>
+                )}
+              </div>
             )}
 
-            <div
-              id="secondary-filters"
-              className={cn("flex-wrap items-center justify-between gap-2 sm:flex", showMobileFilters ? "flex" : "hidden")}
-            >
-              <FilterBar
-                activeFilters={filters.activeFilters}
-                onFilterChange={filters.setFilter}
-                playedBefore={filters.playedBefore}
-                onPlayedBeforeChange={filters.setPlayedBefore}
-                hasNotes={filters.hasNotes}
-                onHasNotesChange={filters.setHasNotes}
-                genreOptions={genreOptions}
-                genres={filters.genres}
-                onGenresChange={filters.setGenres}
-                deckCompatibility={filters.deckCompatibility}
-                onDeckCompatibilityChange={filters.setDeckCompatibility}
-                multiplayer={filters.multiplayer}
-                onMultiplayerChange={filters.setMultiplayer}
-                notInterested={filters.notInterested}
-                onNotInterestedChange={filters.setNotInterested}
-                sortColumn={filters.sortColumn}
-                sortDirection={filters.sortDirection}
-                onSortChange={filters.setSort}
-                showSort={activeTab === "library"}
-              />
-              {hasAnythingToClear && (
-                <Button variant="ghost" size="sm" onClick={clearAll}>
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clear all
-                </Button>
-              )}
-            </div>
-
-            {savedViews.error && (
-              <p role="alert" className="flex items-start justify-between gap-3 text-sm text-status-abandoned">
-                {savedViews.error}
-                <button type="button" onClick={savedViews.dismissError} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground">
-                  <X className="h-4 w-4" />
-                </button>
-              </p>
-            )}
-          </div>
-        )}
-
-        {activeTab === "library" && (
-          <div id="view-panel-library" role="tabpanel" aria-labelledby="view-tab-library">
-            <div id="library-results" className="scroll-mt-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-muted-foreground" aria-live="polite">
+            {activeTab === "library" && (
+              <section aria-label="Games" id="library-results" className="mt-5 scroll-mt-32 lg:scroll-mt-20">
+                <p className="sr-only" aria-live="polite">
                   {filters.isFiltered
                     ? `${filters.filteredCount.toLocaleString()} of ${library.games.length.toLocaleString()} games`
                     : `${filters.filteredCount.toLocaleString()} games`}
                 </p>
-                <PresentationToggle value={presentation} onChange={setPresentation} />
-              </div>
+                {presentation === "table" && !readOnly && (
+                  <BulkActionsBar
+                    count={visibleSelection.length}
+                    matchingCount={filters.filteredCount}
+                    onSelectAllMatching={() => setSelectedIds(new Set(filters.filteredGames.map((game) => game.appId)))}
+                    onClear={() => setSelectedIds(new Set())}
+                    onSetStatus={bulkSetStatus}
+                    onSetPlayedBefore={bulkSetPlayedBefore}
+                    onAddToQueue={bulkAddToQueue}
+                  />
+                )}
 
-              {presentation === "table" && !readOnly && (
-                <BulkActionsBar
-                  count={visibleSelection.length}
-                  matchingCount={filters.filteredCount}
-                  onSelectAllMatching={() => setSelectedIds(new Set(filters.filteredGames.map((game) => game.appId)))}
-                  onClear={() => setSelectedIds(new Set())}
-                  onSetStatus={bulkSetStatus}
-                  onSetPlayedBefore={bulkSetPlayedBefore}
-                  onAddToQueue={bulkAddToQueue}
+                {filters.filteredCount === 0 ? (
+                  <div className="flex flex-col items-center gap-4 rounded-card border border-dashed border-border-strong px-4 py-16 text-center">
+                    <p className="text-muted-foreground">No games match these filters.</p>
+                    <Button variant="outline" size="sm" onClick={clearAll}>
+                      Clear all filters
+                    </Button>
+                  </div>
+                ) : presentation === "cards" ? (
+                  <GameGrid games={filters.pageItems} onUpdateGame={updateGame} />
+                ) : presentation === "list" ? (
+                  <GameList games={filters.pageItems} onUpdateGame={updateGame} />
+                ) : (
+                  <GameTable
+                    games={filters.pageItems}
+                    sortColumn={filters.sortColumn}
+                    sortDirection={filters.sortDirection}
+                    onSortChange={filters.setSort}
+                    onUpdateGame={updateGame}
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
+                  />
+                )}
+
+                <Pagination
+                  page={filters.page}
+                  pageCount={filters.pageCount}
+                  pageSize={filters.pageSize}
+                  total={filters.filteredCount}
+                  rangeStart={filters.rangeStart}
+                  rangeEnd={filters.rangeEnd}
+                  onPageChange={changePage}
+                  onPageSizeChange={filters.setPageSize}
                 />
-              )}
+              </section>
+            )}
+            {activeTab === "play-next" && (
+              <section aria-label="Play next" className="mt-6">
+                <PlayNext games={countedScopedGames} allGames={library.games} />
+              </section>
+            )}
+            {activeTab === "activity" && (
+              <section aria-label="Activity" className="mt-8">
+                <ActivityTab games={countedGames} />
+              </section>
+            )}
+            {activeTab === "history" && (
+              <section aria-label="History" className="mt-8">
+                <HistoryTab steamId={library.profile.steamId} games={countedGames} />
+              </section>
+            )}
+            {activeTab === "wishlist" && (
+              <section aria-label="Wishlist" className="mt-8">
+                <WishlistTab steamId={library.profile.steamId} games={library.games} />
+              </section>
+            )}
+            {activeTab === "compare" && (
+              <section aria-label="Compare" className="mt-8">
+                <CompareTab profile={library.profile} games={countedGames} onOpenProfile={onOpenProfile} />
+              </section>
+            )}
+            {activeTab === "metrics" && (
+              <section aria-label="Metrics" className="mt-6">
+                <MetricsDashboard games={countedGames} scopedGames={countedScopedGames} filteredGames={filters.filteredGames.filter(isCountable)} />
+              </section>
+            )}
+            <SiteFooter />
+          </div>
+        </div>
+      </div>
 
-              {filters.filteredCount === 0 ? (
-                <div className="flex flex-col items-center gap-4 rounded-card border border-dashed border-border-strong px-4 py-16 text-center">
-                  <p className="text-muted-foreground">No games match these filters.</p>
-                  <Button variant="outline" size="sm" onClick={clearAll}>
-                    Clear all filters
-                  </Button>
-                </div>
-              ) : presentation === "cards" ? (
-                <GameGrid games={filters.pageItems} onUpdateGame={updateGame} />
-              ) : presentation === "list" ? (
-                <GameList games={filters.pageItems} onUpdateGame={updateGame} />
-              ) : (
-                <GameTable
-                  games={filters.pageItems}
-                  sortColumn={filters.sortColumn}
-                  sortDirection={filters.sortDirection}
-                  onSortChange={filters.setSort}
-                  onUpdateGame={updateGame}
-                  selectedIds={selectedIds}
-                  onSelectionChange={setSelectedIds}
-                />
-              )}
-
-              <Pagination
-                page={filters.page}
-                pageCount={filters.pageCount}
-                pageSize={filters.pageSize}
-                total={filters.filteredCount}
-                rangeStart={filters.rangeStart}
-                rangeEnd={filters.rangeEnd}
-                onPageChange={changePage}
-                onPageSizeChange={filters.setPageSize}
-              />
-            </div>
-          </div>
-        )}
-        {activeTab === "play-next" && (
-          <div id="view-panel-play-next" role="tabpanel" aria-labelledby="view-tab-play-next">
-            <PlayNext games={countedScopedGames} allGames={library.games} />
-          </div>
-        )}
-        {activeTab === "activity" && (
-          <div id="view-panel-activity" role="tabpanel" aria-labelledby="view-tab-activity">
-            <ActivityTab games={countedGames} />
-          </div>
-        )}
-        {activeTab === "history" && (
-          <div id="view-panel-history" role="tabpanel" aria-labelledby="view-tab-history">
-            <HistoryTab steamId={library.profile.steamId} games={countedGames} />
-          </div>
-        )}
-        {activeTab === "wishlist" && (
-          <div id="view-panel-wishlist" role="tabpanel" aria-labelledby="view-tab-wishlist">
-            <WishlistTab steamId={library.profile.steamId} games={library.games} />
-          </div>
-        )}
-        {activeTab === "compare" && (
-          <div id="view-panel-compare" role="tabpanel" aria-labelledby="view-tab-compare">
-            <CompareTab profile={library.profile} games={countedGames} onOpenProfile={onOpenProfile} />
-          </div>
-        )}
-        {activeTab === "metrics" && (
-          <div id="view-panel-metrics" role="tabpanel" aria-labelledby="view-tab-metrics">
-            <MetricsDashboard games={countedGames} scopedGames={countedScopedGames} filteredGames={filters.filteredGames.filter(isCountable)} />
-          </div>
-        )}
-      </section>
-
+      <MobileTabBar activeTab={activeTab} onTab={goToTab} />
+      <FiltersPanel
+        open={showFilters}
+        onOpenChange={setShowFilters}
+        filters={filters}
+        genreOptions={genreOptions}
+        onClearAll={clearAll}
+        resultCount={filters.filteredCount}
+        statusesShown={activeTab !== "play-next"}
+      />
       <GameDetailsDialog game={detailsGame} onOpenChange={(open) => !open && setDetailsAppId(null)} />
       <KeyboardShortcuts open={showShortcuts} onOpenChange={setShowShortcuts} />
     </GameActionsProvider>

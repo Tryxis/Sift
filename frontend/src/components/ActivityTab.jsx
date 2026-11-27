@@ -1,50 +1,42 @@
 import { useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatHours, formatRelativeTime } from "@/lib/format";
-import { daysSince } from "@/lib/gameMath";
+import { CoverThumb, EmptyState, Meter, PageSection, Panel, StatStrip, StatTile } from "@/components/ui/page";
+import { formatHours, formatRelativeTime, minutesToHours } from "@/lib/format";
+import { daysSince, progressPercent } from "@/lib/gameMath";
 import { getStatusMeta } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useGameActions } from "./GameActions";
 
 const STALLED_AFTER_DAYS = 60;
+const QUIET_AFTER_DAYS = 90;
 
-function Tile({ title, value, detail }) {
-  return (
-    <Card>
-      <CardHeader className="p-4 pb-1.5 sm:p-5 sm:pb-2">
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-        <p className="font-display text-2xl font-light tracking-tight sm:text-3xl">{value}</p>
-        {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
-      </CardContent>
-    </Card>
-  );
-}
+/** The periods the timeline groups sessions into, newest first. */
+const PERIODS = [
+  ["This week", 7],
+  ["This month", 31],
+  ["This year", 365],
+  ["Longer ago", Infinity],
+];
 
-function SectionHeading({ title, detail }) {
-  return (
-    <div className="mb-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
-    </div>
-  );
-}
-
-function GameName({ game }) {
+function GameLine({ game, detail, className }) {
   const { openDetails } = useGameActions();
   const status = getStatusMeta(game.status);
   return (
-    <button type="button" onClick={() => openDetails(game.appId)} className="flex min-w-0 items-center gap-2 text-left text-sm hover:underline">
-      <span className={cn("h-2 w-2 shrink-0 rounded-full", status.dotClass)} title={status.label} />
-      <span className="truncate">{game.name}</span>
+    <button type="button" onClick={() => openDetails(game.appId)} className={cn("grid min-w-0 grid-cols-[36px_minmax(0,1fr)] items-center gap-3 text-left", className)}>
+      <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="w-9 rounded" />
+      <span className="block min-w-0">
+        <span className="line-clamp-2 text-[15px] leading-snug hover:underline">{game.name}</span>
+        <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", status.dotClass)} aria-hidden="true" />
+          <span className="truncate">{detail ?? status.label}</span>
+        </span>
+      </span>
     </button>
   );
 }
 
 export function ActivityTab({ games }) {
-  const { updateGame } = useGameActions();
+  const { updateGame, readOnly } = useGameActions();
 
   const activity = useMemo(() => {
     const recent = games.filter((game) => game.playtimeTwoWeeksMinutes > 0).sort((a, b) => b.playtimeTwoWeeksMinutes - a.playtimeTwoWeeksMinutes);
@@ -52,107 +44,160 @@ export function ActivityTab({ games }) {
     const stalled = games
       .filter((game) => game.status === "Playing" && (daysSince(game.lastPlayedUtc) ?? Infinity) >= STALLED_AFTER_DAYS)
       .sort((a, b) => (daysSince(b.lastPlayedUtc) ?? Number.MAX_SAFE_INTEGER) - (daysSince(a.lastPlayedUtc) ?? Number.MAX_SAFE_INTEGER));
+    // Backlog games already well into their main story that nobody has touched for a while.
+    const quiet = games
+      .filter((game) => game.status === "Backlog" && (daysSince(game.lastPlayedUtc) ?? 0) >= QUIET_AFTER_DAYS)
+      .map((game) => ({ game, progress: progressPercent(game) }))
+      .filter(({ progress }) => progress != null && progress >= 33 && progress < 100)
+      .sort((a, b) => b.progress - a.progress)
+      .slice(0, 6);
+    const timeline = byLastPlayed.slice(0, 16);
+    const groups = [];
+    for (const game of timeline) {
+      const days = daysSince(game.lastPlayedUtc);
+      const [label] = PERIODS.find(([, limit]) => days < limit);
+      const group = groups.find((item) => item.label === label) ?? groups[groups.push({ label, games: [] }) - 1];
+      group.games.push(game);
+    }
     return {
       recent,
       recentMinutes: recent.reduce((sum, game) => sum + game.playtimeTwoWeeksMinutes, 0),
       playedThisMonth: byLastPlayed.filter((game) => daysSince(game.lastPlayedUtc) <= 30).length,
       lastPlayed: byLastPlayed[0] ?? null,
-      timeline: byLastPlayed.slice(0, 12),
+      groups,
       stalled,
+      quiet,
     };
   }, [games]);
 
   const topRecent = activity.recent[0]?.playtimeTwoWeeksMinutes ?? 1;
 
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile title="Last 2 weeks" value={formatHours(activity.recentMinutes).replace("Unplayed", "0 hrs")} detail={`Across ${activity.recent.length} games`} />
-        <Tile title="Played in 30 days" value={activity.playedThisMonth} detail="Games launched" />
-        <Tile
-          title="Last session"
-          value={activity.lastPlayed ? formatRelativeTime(activity.lastPlayed.lastPlayedUtc) : "—"}
-          detail={activity.lastPlayed?.name}
-        />
-        <Tile title="Stalled" value={activity.stalled.length} detail={`Playing, idle ${STALLED_AFTER_DAYS}+ days`} />
-      </div>
+    <div className="space-y-14">
+      <StatStrip className="lg:grid-cols-4">
+        <StatTile label="Last two weeks" value={minutesToHours(activity.recentMinutes)} unit="h" detail={`Across ${activity.recent.length} ${activity.recent.length === 1 ? "game" : "games"}`} />
+        <StatTile label="Played in 30 days" value={activity.playedThisMonth} detail="Games launched" />
+        <StatTile label="Last session" value={activity.lastPlayed ? formatRelativeTime(activity.lastPlayed.lastPlayedUtc) : "Never"} detail={activity.lastPlayed?.name} />
+        <StatTile label="Stalled" value={activity.stalled.length} detail={`Playing, idle ${STALLED_AFTER_DAYS}+ days`} tone={activity.stalled.length ? "bg-status-problem" : undefined} />
+      </StatStrip>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <section>
-          <SectionHeading title="Last two weeks" detail="Hours per game over the past 14 days, from Steam." />
+      <div className="grid gap-14 lg:grid-cols-2 lg:gap-8">
+        <PageSection id="two-weeks" title="Last two weeks" description="Hours per game over the past 14 days, from Steam.">
           {activity.recent.length ? (
-            <ol className="space-y-3 rounded-card border border-border bg-card p-4">
+            <Panel as="ol" className="space-y-4 p-4 sm:p-5">
               {activity.recent.map((game) => (
-                <li key={game.appId} className="space-y-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <GameName game={game} />
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatHours(game.playtimeTwoWeeksMinutes)}</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-status-playing" style={{ width: `${(game.playtimeTwoWeeksMinutes / topRecent) * 100}%` }} />
-                  </div>
+                <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
+                  <GameLine game={game} />
+                  <span className="font-mono text-[15px] tabular-nums">{minutesToHours(game.playtimeTwoWeeksMinutes)}h</span>
+                  <Meter percent={(game.playtimeTwoWeeksMinutes / topRecent) * 100} className="col-span-2 ml-12" />
                 </li>
               ))}
-            </ol>
+            </Panel>
           ) : (
-            <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">Nothing played in the last two weeks.</p>
+            <EmptyState title="Nothing played in the last two weeks">Steam reports two-week hours after each sync.</EmptyState>
           )}
-        </section>
+        </PageSection>
 
-        <section>
-          <SectionHeading title="Recently played" detail="The last games you launched." />
-          <ol className="divide-y divide-border rounded-card border border-border bg-card px-4">
-            {activity.timeline.map((game) => (
-              <li key={game.appId} className="flex items-center justify-between gap-3 py-2">
-                <GameName game={game} />
-                <span className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(game.lastPlayedUtc)}</span>
-              </li>
-            ))}
-            {!activity.timeline.length && <li className="py-4 text-sm text-muted-foreground">No play history yet.</li>}
-          </ol>
-        </section>
+        <PageSection id="recent" title="Recently played" description="The last games you launched, by when.">
+          {activity.groups.length ? (
+            <Panel className="p-4 sm:p-5">
+              {activity.groups.map((group) => (
+                <div key={group.label} className="relative border-l border-border pb-5 pl-5 last:pb-0">
+                  <span className="absolute -left-[5px] top-1 h-[9px] w-[9px] rounded-full border border-border-strong bg-background" aria-hidden="true" />
+                  <h3 className="text-[13px] font-medium text-dim">{group.label}</h3>
+                  <ol className="mt-3 space-y-3">
+                    {group.games.map((game) => (
+                      <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+                        <GameLine game={game} detail={formatHours(game.playtimeForeverMinutes)} />
+                        <span className="text-[13px] text-muted-foreground">{formatRelativeTime(game.lastPlayedUtc)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+            </Panel>
+          ) : (
+            <EmptyState title="No play history yet">Games show here once Steam has a last-played date for them.</EmptyState>
+          )}
+        </PageSection>
       </div>
 
-      <section>
-        <SectionHeading
-          title="Stalled"
-          detail={`Marked Playing, but not launched for ${STALLED_AFTER_DAYS}+ days. Be honest with yourself.`}
-        />
+      <PageSection
+        id="stalled"
+        title="Stalled"
+        description={`Marked Playing, but not launched for ${STALLED_AFTER_DAYS}+ days. Put each back in the backlog, or call it.`}
+      >
         {activity.stalled.length ? (
-          <ul className="divide-y divide-border rounded-card border border-border bg-card px-4">
-            {activity.stalled.map((game) => (
-              <li key={game.appId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <GameName game={game} />
-                  <p className="mt-0.5 pl-4 text-xs text-muted-foreground">
-                    {game.lastPlayedUtc ? `Last played ${formatRelativeTime(game.lastPlayedUtc)}` : "Never launched"} · {formatHours(game.playtimeForeverMinutes)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => updateGame(game.appId, { status: "Backlog" })}>
-                    Back to backlog
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    title={game.finishedHours == null ? "Also records current Steam hours as Finished Hours" : undefined}
-                    onClick={() =>
-                      updateGame(game.appId, {
-                        status: "Abandoned",
-                        ...(game.finishedHours == null && { finishedHours: Number((game.playtimeForeverMinutes / 60).toFixed(2)) }),
-                      })
-                    }
-                  >
-                    Abandon
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Panel as="ul" className="divide-y divide-border">
+            {activity.stalled.map((game) => {
+              const progress = progressPercent(game);
+              return (
+                <li key={game.appId} data-app-id={game.appId} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-center sm:gap-6 sm:px-5">
+                  <GameLine game={game} detail={game.lastPlayedUtc ? `Last played ${formatRelativeTime(game.lastPlayedUtc)}` : "Never launched"} />
+                  <span className="grid gap-1.5">
+                    <span className="flex justify-between font-mono text-[13px] tabular-nums text-muted-foreground">
+                      <span>{minutesToHours(game.playtimeForeverMinutes)}h</span>
+                      <span>{progress == null ? "No estimate" : `${Math.round(Math.min(progress, 999))}%`}</span>
+                    </span>
+                    <Meter percent={progress ?? 0} label={progress == null ? undefined : `${Math.round(progress)}% of the main story`} />
+                  </span>
+                  {!readOnly && (
+                    <span className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={() => updateGame(game.appId, { status: "Backlog" })}>
+                        Back to backlog
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title={game.finishedHours == null ? "Also records current Steam hours as Finished Hours" : undefined}
+                        onClick={() =>
+                          updateGame(game.appId, {
+                            status: "Abandoned",
+                            ...(game.finishedHours == null && { finishedHours: Number((game.playtimeForeverMinutes / 60).toFixed(2)) }),
+                          })
+                        }
+                      >
+                        Abandon
+                      </Button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </Panel>
         ) : (
-          <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">Nothing stalled. Everything marked Playing has been played recently.</p>
+          <EmptyState title="Nothing stalled">Everything marked Playing has been played in the last {STALLED_AFTER_DAYS} days.</EmptyState>
         )}
-      </section>
+      </PageSection>
+
+      {activity.quiet.length > 0 && (
+        <PageSection
+          id="quiet"
+          title="Nearly there, gone quiet"
+          description={`Backlog games you're a third or more through, untouched for ${QUIET_AFTER_DAYS}+ days. The quickest finishes you already own.`}
+        >
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {activity.quiet.map(({ game, progress }) => {
+              const left = Math.max(Math.round(minutesToHours(game.timeToBeatMainMinutes) - minutesToHours(game.playtimeForeverMinutes)), 0);
+              return (
+                <Panel as="li" key={game.appId} data-app-id={game.appId} className="grid gap-3 p-4">
+                  <GameLine game={game} detail={`Last played ${formatRelativeTime(game.lastPlayedUtc)}`} />
+                  <Meter percent={progress} label={`${Math.round(progress)}% of the main story`} />
+                  <p className="flex justify-between font-mono text-[13px] tabular-nums text-muted-foreground">
+                    <span>{Math.round(progress)}% through</span>
+                    <span className="text-foreground">{left}h to go</span>
+                  </p>
+                  {!readOnly && (
+                    <Button variant="outline" size="sm" className="justify-self-start" onClick={() => updateGame(game.appId, { status: "Playing" })}>
+                      Pick it back up
+                    </Button>
+                  )}
+                </Panel>
+              );
+            })}
+          </ul>
+        </PageSection>
+      )}
     </div>
   );
 }

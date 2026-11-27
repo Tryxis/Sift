@@ -13,7 +13,7 @@ function describePatch(patch) {
       if (key === "priority") return value ? `queue #${value}` : "remove from queue";
       if (key === "playedBefore") return `played before: ${value ? "yes" : "no"}`;
       if (key === "notesPrivate") return value ? "notes private" : "notes public";
-      if (key === "finishedHours") return `finished ${value} h`;
+      if (key === "finishedHours") return `finished ${value}h`;
       return `${value}`;
     })
     .join(", ");
@@ -27,7 +27,7 @@ function ImportDialog({ plan, onCancel, onConfirm }) {
         {plan && (
           <div className="flex min-h-0 flex-col gap-4 p-5 sm:p-6">
             <div className="pr-8">
-              <DialogTitle className="font-display text-xl font-light">Import changes</DialogTitle>
+              <DialogTitle className="font-display text-xl font-medium">Import changes</DialogTitle>
               <DialogDescription className="mt-1 text-sm text-muted-foreground">
                 {plan.changes.length
                   ? `${plan.changes.length} of ${plan.total} rows change a game in this library.`

@@ -122,6 +122,14 @@ function buildLibrary(steamId) {
   };
 }
 
+/**
+ * A library exactly as the demo builds it (the guest demo by default), so the signed-out page can picture
+ * the app with the demo's own games and numbers rather than invented ones.
+ */
+export function sampleLibrary(steamId = DEMO_STEAM_ID) {
+  return buildLibrary(steamId);
+}
+
 /** Identifiers the demo answers itself: its own SteamID, "demo", or the demo persona's name. */
 export function isDemoIdentifier(identifier) {
   const trimmed = String(identifier ?? "").trim();

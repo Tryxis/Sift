@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     return (
       <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 px-5">
-        <h1 className="font-display text-3xl font-light tracking-tight">Something went wrong.</h1>
+        <h1 className="font-display text-3xl font-medium tracking-tight">Something went wrong.</h1>
         <p className="text-sm text-muted-foreground">Sift hit an unexpected error. Your library is safe; reloading usually fixes it.</p>
         <button
           type="button"

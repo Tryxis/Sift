@@ -23,7 +23,7 @@ export function Landing({ onSearch, onLoadHome, isBusy, hasError }) {
         aria-busy="true"
       >
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden="true" />
-        <p role="status" className="font-display text-3xl font-light tracking-tight text-muted-foreground">
+        <p role="status" className="font-display text-3xl font-medium tracking-tight text-muted-foreground">
           Loading library…
         </p>
         <p className="text-sm text-muted-foreground">Fetching from Steam can take a few seconds.</p>
@@ -33,7 +33,7 @@ export function Landing({ onSearch, onLoadHome, isBusy, hasError }) {
 
   return (
     <section className="relative z-10 flex min-h-[60vh] flex-col justify-center py-16">
-      <h1 className="max-w-3xl font-display text-4xl font-light leading-[1.05] tracking-tight md:text-6xl">
+      <h1 className="max-w-3xl font-display text-4xl font-medium leading-[1.05] tracking-tight md:text-6xl">
         Your library didn&apos;t load.
       </h1>
       <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground">

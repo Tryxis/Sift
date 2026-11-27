@@ -18,7 +18,7 @@ export function KeyboardShortcuts({ open, onOpenChange }) {
       <DialogContent className="sm:max-w-md">
         <div className="space-y-4 p-5 sm:p-6">
           <div className="pr-8">
-            <DialogTitle className="font-display text-xl font-light">Keyboard shortcuts</DialogTitle>
+            <DialogTitle className="font-display text-xl font-medium">Keyboard shortcuts</DialogTitle>
             <DialogDescription className="mt-1 text-sm text-muted-foreground">
               Focus a card or row with Tab (or by clicking it) to use the per-game keys.
             </DialogDescription>

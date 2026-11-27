@@ -3,7 +3,7 @@
 //  - Built assets (/assets/*, hashed filenames): cache first.
 //  - GET library reads: network first, falling back to the last good response.
 // Everything else (writes, syncs, Steam lookups) always goes to the network.
-const VERSION = "sift-v1";
+const VERSION = "sift-v2";
 const SHELL = "/index.html";
 
 self.addEventListener("install", (event) => {

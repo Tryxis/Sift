@@ -17,7 +17,7 @@ const COLUMNS = [
   { id: "lastPlayed", label: "Last played", align: "right" },
   { id: "reviewScore", label: "Review", align: "right" },
   { id: "timeToBeat", label: "HLTB main", align: "right" },
-  { id: "finishedHours", label: "Finished hrs", align: "right" },
+  { id: "finishedHours", label: "Finished hours", align: "right" },
   { id: "playedBefore", label: "Played before", align: "center" },
 ];
 
@@ -69,7 +69,7 @@ function GameTableRow({ game, onUpdateGame, selected, onSelectedChange }) {
       <th scope="row" className={`sticky ${readOnly ? "left-0" : "left-10"} z-10 max-w-[10rem] px-2 py-2.5 text-left font-medium sm:max-w-72 sm:px-3 ${rowBackground}`}>
         <button type="button" onClick={() => openDetails(game.appId)} className="flex max-w-full items-center gap-2 text-left hover:underline" title={game.name}>
           <span className="truncate">{game.name}</span>
-          {newAppIds.has(game.appId) && <span className="shrink-0 rounded-full bg-status-playing px-1.5 text-[10px] font-semibold uppercase text-primary-foreground">New</span>}
+          {newAppIds.has(game.appId) && <span className="shrink-0 rounded-md bg-accent px-1.5 text-[13px] font-medium text-accent-foreground">New</span>}
         </button>
       </th>
       <td className="whitespace-nowrap px-3 py-2.5 sm:px-4">
@@ -122,7 +122,7 @@ export function GameTable({ games, sortColumn, sortDirection, onSortChange, onUp
   return (
     <div className="overflow-x-auto rounded-card border border-border bg-card">
       <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-        <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+        <thead className="bg-muted/50 text-[13px] text-dim">
           <tr>
             {!readOnly && (
               <th scope="col" className="sticky left-0 z-20 w-10 bg-[hsl(217_21%_11%)] py-3 pl-3 pr-1 sm:pl-4">

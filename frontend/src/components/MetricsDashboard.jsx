@@ -1,6 +1,8 @@
 import { useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CoverThumb, EmptyState, Meter, PageSection, Panel, StatStrip, StatTile } from "@/components/ui/page";
 import { STAT_STATUSES, STATUS_META, isFinished } from "@/lib/status";
+import { cn } from "@/lib/utils";
+import { useGameActions } from "./GameActions";
 import { LibraryInsights } from "./LibraryInsights";
 
 function hoursPlayed(game) {
@@ -23,48 +25,44 @@ function median(values) {
 }
 
 function formatHours(hours, digits = 1) {
-  if (hours == null || !Number.isFinite(hours)) return "—";
-  return `${hours.toLocaleString(undefined, { maximumFractionDigits: digits })} h`;
+  if (hours == null || !Number.isFinite(hours)) return "None";
+  return `${hours.toLocaleString(undefined, { maximumFractionDigits: digits })}h`;
 }
 
 function formatPercent(value) {
-  return value == null || !Number.isFinite(value) ? "—" : `${value.toFixed(1)}%`;
+  return value == null || !Number.isFinite(value) ? "None" : `${value.toFixed(1)}%`;
 }
 
-function Stat({ label, value, detail }) {
+/** The status split of the games in scope: one bar, then each status with its count and share. */
+function StatusSplit({ summary }) {
+  const shown = STAT_STATUSES.map((status) => ({ status, count: summary.statusCounts[status] ?? 0 }));
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle>{label}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="font-display text-2xl font-light tracking-tight sm:text-3xl">{value}</p>
-        {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-function MetricRow({ label, library, filtered }) {
-  return (
-    <tr className="border-t border-border">
-      <th scope="row" className="py-2 pr-3 text-left font-normal text-muted-foreground">{label}</th>
-      <td className="py-2 px-2 text-right tabular-nums">{library}</td>
-      <td className="py-2 pl-2 text-right tabular-nums">{filtered}</td>
-    </tr>
-  );
-}
-
-function SectionTitle({ title, detail }) {
-  return (
-    <div className="mb-3">
-      <h3 className="font-display text-lg font-medium">{title}</h3>
-      {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
-    </div>
+    <Panel className="p-4 sm:p-5">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        {shown.filter(({ count }) => count).map(({ status, count }) => (
+          <span key={status} className={STATUS_META[status].dotClass} style={{ flex: count }} />
+        ))}
+      </div>
+      <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+        {shown.map(({ status, count }) => (
+          <li key={status} className="min-w-0">
+            <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_META[status].dotClass)} aria-hidden="true" />
+              <span className="truncate">{STATUS_META[status].label}</span>
+            </span>
+            <span className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
+              <span className="text-xl font-medium tracking-[-0.03em]">{count}</span>
+              <span className="text-[13px] text-dim">{summary.count ? Math.round((count / summary.count) * 100) : 0}%</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
 export function MetricsDashboard({ games, scopedGames, filteredGames }) {
+  const { openDetails } = useGameActions();
   const metrics = useMemo(() => {
     const summarize = (items) => {
       const statusCounts = Object.fromEntries(STAT_STATUSES.map((status) => [status, 0]));
@@ -134,150 +132,93 @@ export function MetricsDashboard({ games, scopedGames, filteredGames }) {
   }, [games, scopedGames, filteredGames]);
 
   const rows = [
-    ["Games", metrics.library, metrics.filtered, (m) => m.count],
-    ["Games with a verdict", metrics.library, metrics.filtered, (m) => m.withVerdict],
-    ...STAT_STATUSES.filter((status) => status !== "Backlog").map((status) => [
-      STATUS_META[status].label,
-      metrics.library,
-      metrics.filtered,
-      (m) => m.statusCounts[status],
-    ]),
-    ["Completion", metrics.library, metrics.filtered, (m) => formatPercent(m.completion)],
-    ["Hours played", metrics.library, metrics.filtered, (m) => formatHours(m.playedHours)],
-    ["Hours expected (HLTB main story)", metrics.library, metrics.filtered, (m) => formatHours(m.expectedHours)],
-    ["Played vs expected", metrics.library, metrics.filtered, (m) => formatPercent(m.playedVsExpected)],
+    ["Games", (m) => m.count],
+    ["Games with a verdict", (m) => m.withVerdict],
+    ...STAT_STATUSES.filter((status) => status !== "Backlog").map((status) => [STATUS_META[status].label, (m) => m.statusCounts[status], status]),
+    ["Completion", (m) => formatPercent(m.completion)],
+    ["Hours played", (m) => formatHours(m.playedHours)],
+    ["Hours expected (HowLongToBeat main story)", (m) => formatHours(m.expectedHours)],
+    ["Played against expected", (m) => formatPercent(m.playedVsExpected)],
   ];
+  const scoped = metrics.scoped;
+  const dnfShare = metrics.library.withVerdict ? (metrics.dnf.total / metrics.library.withVerdict) * 100 : 0;
 
   return (
-    <section className="relative z-10 space-y-8 pt-6" aria-label="Library metrics">
-      <div>
-        <SectionTitle
-          title="Metrics"
-          detail="Headline figures follow your search and range filters; the status filter only affects the Filtered column below. Abandonment analysis and the insights below cover the full library."
-        />
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Games" value={metrics.scoped.count} />
-          <Stat label="Completed" value={metrics.scoped.completed} detail={formatPercent(metrics.scoped.completion)} />
-          <Stat label="Playing" value={metrics.scoped.statusCounts.Playing} />
-          <Stat
-            label="Hours played"
-            value={formatHours(metrics.scoped.playedHours)}
-            detail={`${formatHours(metrics.scoped.expectedHours)} HLTB estimated`}
-          />
-          <Stat label="DNF" value={metrics.scoped.statusCounts.Abandoned} />
-          <Stat label="Technical problem" value={metrics.scoped.statusCounts.Problem} />
-          <Stat
-            label="Finished hours"
-            value={formatHours(metrics.scoped.finishedHours)}
-            detail={`Recorded for ${metrics.scoped.finishedHoursGameCount} games`}
-          />
-          <Stat
-            label="No HLTB estimate"
-            value={metrics.scoped.noEstimateCount}
-          />
-        </div>
-      </div>
+    <div className="space-y-14" aria-label="Library metrics">
+      <PageSection
+        id="metrics"
+        title="Your library in numbers"
+        description="These follow your search and range filters. The status filter only changes the Filtered column; the give-up analysis and the insights cover the whole library."
+      >
+        <StatStrip className="lg:grid-cols-4">
+          <StatTile label="Games" value={scoped.count} detail={`${scoped.withVerdict} with a verdict`} />
+          <StatTile label="Finished" value={scoped.completed} detail={`${formatPercent(scoped.completion)} of these games`} tone="bg-status-completed" />
+          <StatTile label="Hours played" value={formatHours(scoped.playedHours, 0)} detail={`${formatHours(scoped.expectedHours, 0)} estimated to beat them all`} />
+          <StatTile label="Played against expected" value={formatPercent(scoped.playedVsExpected)} detail="Your hours over HowLongToBeat main stories" />
+          <StatTile label="Playing" value={scoped.statusCounts.Playing} tone="bg-status-playing" />
+          <StatTile label="Abandoned" value={scoped.statusCounts.Abandoned} tone="bg-status-abandoned" />
+          <StatTile label="Finished hours" value={formatHours(scoped.finishedHours, 0)} detail={`Recorded for ${scoped.finishedHoursGameCount} games`} />
+          <StatTile label="No estimate" value={scoped.noEstimateCount} detail="Games HowLongToBeat hasn't matched" />
+        </StatStrip>
+        <StatusSplit summary={scoped} />
+      </PageSection>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div>
-          <SectionTitle title="Status & progress" detail="Library totals compared with the current filtered selection." />
-          <div className="overflow-x-auto rounded-card border border-border bg-card px-4">
-            <table className="w-full text-sm">
+      <div className="grid gap-14 lg:grid-cols-2 lg:gap-8">
+        <PageSection id="progress" title="Library against filtered" description="Whole-library totals beside the games your filters leave.">
+          <Panel className="overflow-x-auto">
+            <table className="w-full text-[15px]">
               <thead>
-                <tr className="text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 text-left font-medium">Metric</th>
-                  <th className="px-2 py-2 text-right font-medium">Library</th>
-                  <th className="py-2 pl-2 text-right font-medium">Filtered</th>
+                <tr className="text-[13px] text-dim">
+                  <th scope="col" className="px-4 py-3 text-left font-medium sm:px-5">Measure</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">Library</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium sm:px-5">Filtered</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map(([label, library, filtered, select]) => (
-                  <MetricRow
-                    key={label}
-                    label={label}
-                    library={select(library)}
-                    filtered={select(filtered)}
-                  />
+                {rows.map(([label, select, status]) => (
+                  <tr key={label} className="border-t border-border">
+                    <th scope="row" className="px-4 py-2.5 text-left font-normal text-muted-foreground sm:px-5">
+                      <span className="flex items-center gap-2">
+                        {status && <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_META[status].dotClass)} aria-hidden="true" />}
+                        {label}
+                      </span>
+                    </th>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">{select(metrics.library)}</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums sm:px-5">{select(metrics.filtered)}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
+          </Panel>
+        </PageSection>
 
-        <div>
-          <SectionTitle
-            title="When do I DNF?"
-            detail="For abandoned games with Finished Hours recorded, compared with the HLTB main-story estimate."
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <Stat
-              label="DNF games"
-              value={metrics.dnf.total}
-              detail={`${metrics.dnf.loggedCount} with hours recorded · ${formatPercent(
-                metrics.library.withVerdict ? (metrics.dnf.total / metrics.library.withVerdict) * 100 : 0
-              )} of games with a verdict`}
-            />
-            <Stat
-              label="Avg. time before DNF"
-              value={formatHours(metrics.dnf.averageHours)}
-              detail={`Median ${formatHours(metrics.dnf.medianHours)}`}
-            />
-            <Stat
-              label="Avg. % through"
-              value={formatPercent(metrics.dnf.averagePercent)}
-              detail={`Median ${formatPercent(metrics.dnf.medianPercent)}`}
-            />
-            <Stat
-              label="Hours sunk"
-              value={formatHours(metrics.dnf.hoursSunk)}
-              detail={`of ${formatHours(metrics.dnf.expectedHours)} estimated`}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div>
-          <SectionTitle title="DNF breakdown" detail="Sorted by the share of the HLTB main-story estimate completed before stopping." />
-          <div className="max-h-80 overflow-auto rounded-card border border-border bg-card px-4">
-            {metrics.dnf.breakdown.length ? (
-              <ol className="divide-y divide-border">
-                {metrics.dnf.breakdown.map((game, index) => (
-                  <li key={game.appId} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2 py-2">
-                    <span className="text-xs tabular-nums text-muted-foreground">{index + 1}</span>
-                    <span className="min-w-0 truncate text-sm" title={game.name}>{game.name}</span>
-                    <span className="text-right text-xs tabular-nums text-muted-foreground">
-                      {formatPercent(game.percentThrough)}
-                      <span className="ml-2 hidden sm:inline">
-                        {formatHours(Number(game.finishedHours))} / {formatHours(game.expected)}
-                      </span>
-                    </span>
-                    <span className="col-start-2 col-span-2 h-1 overflow-hidden rounded-full bg-muted">
-                      <span
-                        className="block h-full rounded-full bg-status-abandoned"
-                        style={{ width: `${Math.min(game.percentThrough, 100)}%` }}
-                      />
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="py-4 text-sm text-muted-foreground">Record Finished Hours for abandoned games to see this breakdown.</p>
-            )}
-          </div>
-        </div>
+        <PageSection id="dnf" title="When do you give up?" description="Abandoned games with Finished Hours recorded, against the HowLongToBeat main story.">
+          <StatStrip>
+            <StatTile label="Abandoned" value={metrics.dnf.total} detail={`${formatPercent(dnfShare)} of games with a verdict`} />
+            <StatTile label="Hours before giving up" value={formatHours(metrics.dnf.medianHours)} detail={`Median; average ${formatHours(metrics.dnf.averageHours)}`} />
+            <StatTile label="How far through" value={formatPercent(metrics.dnf.medianPercent)} detail={`Median; average ${formatPercent(metrics.dnf.averagePercent)}`} />
+            <StatTile label="Hours sunk" value={formatHours(metrics.dnf.hoursSunk, 0)} detail={`of ${formatHours(metrics.dnf.expectedHours, 0)} estimated`} />
+          </StatStrip>
+          {metrics.dnf.breakdown.length ? (
+            <Panel as="ol" className="max-h-[26rem] space-y-4 overflow-y-auto p-4 sm:p-5">
+              {metrics.dnf.breakdown.map((game) => (
+                <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
+                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="row-span-2 w-8 rounded" />
+                  <button type="button" onClick={() => openDetails(game.appId)} className="-my-3 truncate py-3 text-left text-[15px] hover:underline sm:my-0 sm:py-0" title={game.name}>{game.name}</button>
+                  <span className="font-mono text-[13px] tabular-nums text-muted-foreground">
+                    {Math.round(game.percentThrough)}%<span className="ml-2 hidden sm:inline">{formatHours(Number(game.finishedHours))} of {formatHours(game.expected)}</span>
+                  </span>
+                  <Meter percent={game.percentThrough} barClassName="bg-status-abandoned" className="col-span-2 col-start-2" label={`${Math.round(game.percentThrough)}% through the main story`} />
+                </li>
+              ))}
+            </Panel>
+          ) : (
+            <EmptyState title="No give-up data yet">Record Finished Hours for abandoned games to see how far you get.</EmptyState>
+          )}
+        </PageSection>
       </div>
 
       <LibraryInsights games={games} />
-
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground" aria-label="Status key">
-        {STAT_STATUSES.map((status) => (
-          <span key={status} className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${STATUS_META[status].dotClass}`} />
-            {STATUS_META[status].label}
-          </span>
-        ))}
-      </div>
-    </section>
+    </div>
   );
 }

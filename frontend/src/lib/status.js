@@ -7,13 +7,13 @@ export const FINISHED_STATUSES = ["Completed", "CompletedBefore"];
 export const LEGACY_COMPLETED_BEFORE = "Completed before";
 
 export const STATUS_META = {
-  Backlog: { label: "Backlog", dotClass: "bg-status-backlog", textClass: "text-status-backlog", hex: "#7d889b" },
-  Playing: { label: "Playing", dotClass: "bg-status-playing", textClass: "text-status-playing", hex: "#4d8dff" },
-  Completed: { label: "Completed", dotClass: "bg-status-completed", textClass: "text-status-completed", hex: "#4fdcaa" },
-  CompletedBefore: { label: "Completed before", dotClass: "bg-status-completed-before", textClass: "text-status-completed-before", hex: "#38c9ff" },
-  Abandoned: { label: "Abandoned", dotClass: "bg-status-abandoned", textClass: "text-status-abandoned", hex: "#ff5a78" },
-  Problem: { label: "Problem", dotClass: "bg-status-problem", textClass: "text-status-problem", hex: "#f4a261" },
-  NotApplicable: { label: "Other", dotClass: "bg-status-na", textClass: "text-status-na", hex: "#4a5160" },
+  Backlog: { label: "Backlog", dotClass: "bg-status-backlog", textClass: "text-status-backlog", hex: "#8f8a84" },
+  Playing: { label: "Playing", dotClass: "bg-status-playing", textClass: "text-status-playing", hex: "#c9a45a" },
+  Completed: { label: "Completed", dotClass: "bg-status-completed", textClass: "text-status-completed", hex: "#84b48f" },
+  CompletedBefore: { label: "Completed before", dotClass: "bg-status-completed-before", textClass: "text-status-completed-before", hex: "#6ea9b6" },
+  Abandoned: { label: "Abandoned", dotClass: "bg-status-abandoned", textClass: "text-status-abandoned", hex: "#8f857c" },
+  Problem: { label: "Problem", dotClass: "bg-status-problem", textClass: "text-status-problem", hex: "#d8684e" },
+  NotApplicable: { label: "Other", dotClass: "bg-status-na", textClass: "text-status-na", hex: "#5f5a54" },
 };
 
 export function getStatusMeta(status) {

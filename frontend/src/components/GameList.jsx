@@ -32,8 +32,8 @@ function GameListRow({ game, onUpdateGame, isNew, queuePosition }) {
           className="flex max-w-full items-center gap-2 text-left text-sm font-medium hover:underline"
         >
           <span className="truncate">{game.name}</span>
-          {isNew && <span className="shrink-0 rounded-full bg-status-playing px-1.5 text-[10px] font-semibold uppercase text-primary-foreground">New</span>}
-          {queuePosition && <span className="shrink-0 text-[11px] font-normal text-muted-foreground">#{queuePosition} up next</span>}
+          {isNew && <span className="shrink-0 rounded-md bg-accent px-1.5 text-[13px] font-medium text-accent-foreground">New</span>}
+          {queuePosition && <span className="shrink-0 text-[13px] font-normal text-muted-foreground">#{queuePosition} up next</span>}
         </button>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           <span className="flex items-center gap-1 tabular-nums">

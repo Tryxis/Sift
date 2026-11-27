@@ -58,3 +58,26 @@ export function writeViewToUrl(configuration) {
 export function clearViewFromUrl() {
   writeViewToUrl({});
 }
+
+// The library page you're on lives in the URL too (?page=metrics), so a reload or a shared link opens it.
+const PAGE_PARAM = "page";
+
+export function readPageFromUrl(pages) {
+  try {
+    const page = new URLSearchParams(window.location.search).get(PAGE_PARAM);
+    return pages.includes(page) ? page : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePageToUrl(page) {
+  try {
+    const url = new URL(window.location.href);
+    if (page && page !== "library") url.searchParams.set(PAGE_PARAM, page);
+    else url.searchParams.delete(PAGE_PARAM);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  } catch {
+    /* sandboxed environments may block history; not essential */
+  }
+}

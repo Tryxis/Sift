@@ -13,7 +13,7 @@ export function FinishedHoursInput({ game, onUpdateGame, className, showUnit = f
   if (readOnly) {
     return (
       <span className={cn("block truncate px-2 text-right text-sm tabular-nums text-muted-foreground", className)} aria-label={`Finished hours for ${game.name}`}>
-        {stored ? `${stored}${showUnit ? " hrs" : ""}` : "—"}
+        {stored ? `${stored}${showUnit ? "h" : ""}` : "—"}
       </span>
     );
   }
@@ -59,7 +59,7 @@ export function FinishedHoursInput({ game, onUpdateGame, className, showUnit = f
         )}
       />
       {showUnit && (
-        <span className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 text-[11px] text-muted-foreground @[14rem]:block">hrs</span>
+        <span className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 text-[13px] text-muted-foreground @[14rem]:block">h</span>
       )}
     </span>
   );

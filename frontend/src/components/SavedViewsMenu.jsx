@@ -70,7 +70,7 @@ export function SavedViewsMenu({ savedViews, activePreset, isModified, onApplyPr
           variant={current ? "outline" : "dashed"}
           size="sm"
           disabled={isLoading}
-          className={`h-10 max-w-full rounded-well sm:h-9 ${className ?? ""}`}
+          className={`h-11 max-w-full rounded-well sm:h-9 ${className ?? ""}`}
           aria-label={current ? `View: ${current.name}${isModified ? ", edited" : ""}. Change view` : "Views"}
         >
           {activePreset && !selectedView ? (

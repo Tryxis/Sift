@@ -11,11 +11,11 @@ export const SHARE_FORMATS = {
 export const SHARE_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Audiowide&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400&family=JetBrains+Mono:wght@400;700&display=swap";
 
-const SANS = '"Manrope", system-ui, sans-serif';
-const GROTESK = '"Space Grotesk", system-ui, sans-serif';
+const SANS = '"Mona Sans", system-ui, sans-serif';
+const GROTESK = '"Mona Sans", system-ui, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, Consolas, monospace';
 const SERIF = '"Fraunces", Georgia, serif';
-const RETRO = '"Audiowide", "Space Grotesk", sans-serif';
+const RETRO = '"Audiowide", "Mona Sans", sans-serif';
 
 // ---------------------------------------------------------------- drawing helpers
 
@@ -228,41 +228,39 @@ export const SHARE_THEMES = [
   {
     id: "sift",
     label: "Sift",
-    swatch: ["#0b0e13", "#4d8dff", "#4fdcaa"],
+    swatch: ["#0c0a08", "#c9a45a", "#84b48f"],
     align: "center",
-    text: "#e9ecf2",
-    muted: "#8b93a3",
-    accent: "#4d8dff",
-    titleFont: (s) => `300 ${s}px ${GROTESK}`,
+    text: "#f6f2ec",
+    muted: "#a39d95",
+    accent: "#c9a45a",
+    titleFont: (s) => `500 ${s}px ${GROTESK}`,
     labelFont: (s) => `600 ${s}px ${SANS}`,
-    valueFont: (s) => `400 ${s}px ${GROTESK}`,
+    valueFont: (s) => `500 ${s}px ${GROTESK}`,
     noteFont: (s) => `400 ${s}px ${SANS}`,
     stats: "tiles",
-    tile: { fill: "rgba(17, 21, 28, 0.82)", stroke: "#2c303b", radius: 24 },
+    tile: { fill: "rgba(24, 21, 18, 0.86)", stroke: "#3a332c", radius: 24 },
     pill: { shape: "pill", tint: 0.16 },
     coverRadius: 28,
-    coverStroke: "rgba(233, 236, 242, 0.12)",
-    coverShadow: "rgba(4, 6, 10, 0.75)",
-    logo: ["#4d8dff", "#4fdcaa", "#7d889b"],
+    coverStroke: "rgba(246, 242, 236, 0.12)",
+    coverShadow: "rgba(6, 5, 4, 0.75)",
+    logo: ["#c9a45a", "#e9dcc0", "#8f8a84"],
     background(ctx, W, H, art) {
-      ctx.fillStyle = "#0b0e13";
+      ctx.fillStyle = "#0c0a08";
       ctx.fillRect(0, 0, W, H);
       if (art) {
         ctx.globalAlpha = 0.22;
         ctx.drawImage(blurred(art, W, H), 0, 0, W, H * 0.7);
         ctx.globalAlpha = 1;
         const fade = ctx.createLinearGradient(0, H * 0.3, 0, H * 0.72);
-        fade.addColorStop(0, "rgba(11, 14, 19, 0)");
-        fade.addColorStop(1, "#0b0e13");
+        fade.addColorStop(0, "rgba(12, 10, 8, 0)");
+        fade.addColorStop(1, "#0c0a08");
         ctx.fillStyle = fade;
         ctx.fillRect(0, 0, W, H);
       }
       nebula(ctx, W, H, [
-        [0.18, 0.12, 0.6, "hsla(252, 90%, 60%, 0.30)"],
-        [0.85, 0.05, 0.55, "hsla(219, 100%, 60%, 0.22)"],
-        [0.6, 0.85, 0.6, "hsla(170, 70%, 50%, 0.10)"],
+        [0.2, 0.1, 0.6, "hsla(40, 51%, 57%, 0.16)"],
+        [0.85, 0.05, 0.5, "hsla(30, 40%, 40%, 0.14)"],
       ]);
-      stars(ctx, W, H, 70, "#e9ecf2", 3);
     },
   },
   {
@@ -685,7 +683,7 @@ function drawCover(ctx, theme, image, box) {
     ctx.shadowOffsetY = 24;
   }
   roundRect(ctx, x, y, w, h, r);
-  ctx.fillStyle = "#11151c";
+  ctx.fillStyle = "#181512";
   ctx.fill();
   ctx.restore();
 

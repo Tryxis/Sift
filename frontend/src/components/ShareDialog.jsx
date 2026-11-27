@@ -198,12 +198,12 @@ function ShareBody({ game, profileName }) {
 
       <div className="space-y-5 p-4 sm:p-6">
         <div>
-          <DialogTitle className="font-display text-xl font-light tracking-tight">Share {game.name}</DialogTitle>
+          <DialogTitle className="font-display text-xl font-medium tracking-tight">Share {game.name}</DialogTitle>
           <DialogDescription className="mt-1 text-sm text-muted-foreground">Sized for Instagram. Pick a look and what to show.</DialogDescription>
         </div>
 
         <fieldset>
-          <legend className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Format</legend>
+          <legend className="text-[13px] font-medium text-dim">Format</legend>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {Object.entries(SHARE_FORMATS).map(([id, format]) => (
               <button
@@ -231,7 +231,7 @@ function ShareBody({ game, profileName }) {
         </fieldset>
 
         <fieldset>
-          <legend className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Theme</legend>
+          <legend className="text-[13px] font-medium text-dim">Theme</legend>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {SHARE_THEMES.map((theme) => (
               <button
@@ -252,7 +252,7 @@ function ShareBody({ game, profileName }) {
         </fieldset>
 
         <fieldset>
-          <legend className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Show</legend>
+          <legend className="text-[13px] font-medium text-dim">Show</legend>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {OPTIONS.map(([key, label]) => {
               const checked = Boolean(settings.options[key]);

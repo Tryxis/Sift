@@ -45,7 +45,7 @@ function FilterChip({ definition, bounds, onChange, onRemove }) {
   );
 }
 
-function SortMenu({ sortColumn, sortDirection, onSortChange }) {
+export function SortMenu({ sortColumn, sortDirection, onSortChange }) {
   const current = SORT_OPTIONS.find((option) => option.id === sortColumn);
   const DirectionIcon = sortDirection === "ascending" ? ArrowUp : ArrowDown;
 

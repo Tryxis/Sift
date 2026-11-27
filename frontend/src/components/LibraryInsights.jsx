@@ -1,22 +1,22 @@
-import { useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useMemo, useState } from "react";
+import { CoverThumb, EmptyState, PageSection, Panel } from "@/components/ui/page";
 import { findDuplicates } from "@/lib/gameMath";
-import { formatHours } from "@/lib/format";
+import { minutesToHours } from "@/lib/format";
 import { getStatusMeta, isFinished } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useGameActions } from "./GameActions";
 
 const LENGTH_BUCKETS = [
-  ["Under 5 h", (h) => h < 5],
-  ["5–15 h", (h) => h >= 5 && h < 15],
-  ["15–40 h", (h) => h >= 15 && h < 40],
-  ["40 h+", (h) => h >= 40],
+  ["Under 5h", (h) => h < 5],
+  ["5 to 15h", (h) => h >= 5 && h < 15],
+  ["15 to 40h", (h) => h >= 15 && h < 40],
+  ["40h+", (h) => h >= 40],
 ];
 
 const SCORE_BUCKETS = [
   ["Under 70%", (s) => s < 70],
-  ["70–80%", (s) => s >= 70 && s < 80],
-  ["80–90%", (s) => s >= 80 && s < 90],
+  ["70 to 80%", (s) => s >= 70 && s < 80],
+  ["80 to 90%", (s) => s >= 80 && s < 90],
   ["90%+", (s) => s >= 90],
 ];
 
@@ -27,16 +27,7 @@ function median(values) {
   return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
 }
 
-const formatRatio = (ratio) => (ratio == null ? "—" : `${ratio.toFixed(2)}×`);
-
-function SectionTitle({ title, detail }) {
-  return (
-    <div className="mb-3">
-      <h3 className="font-display text-lg font-medium">{title}</h3>
-      {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
-    </div>
-  );
-}
+const formatRatio = (ratio) => (ratio == null ? "None" : `${ratio.toFixed(2)}×`);
 
 /** Finish rate among games you've decided on (Completed vs Abandoned) for each bucket. */
 function finishRates(games, buckets, read) {
@@ -63,37 +54,55 @@ function genreFinishRates(games) {
     .slice(0, 10);
 }
 
+/** Finished against abandoned for each bucket: the green share is the finish rate, the best bucket marked. */
 function FinishRateChart({ rows }) {
+  const best = rows.reduce((top, row) => (row.rate != null && (top == null || row.rate > top.rate) ? row : top), null);
   return (
-    <ul className="space-y-3 rounded-card border border-border bg-card p-4">
-      {rows.map((row) => (
-        <li key={row.label} className="grid grid-cols-[6rem_1fr_3rem] items-center gap-3 text-sm sm:grid-cols-[7.5rem_1fr_3.5rem]">
-          <span className="truncate text-muted-foreground" title={row.label}>{row.label}</span>
-          <span className="flex h-2.5 overflow-hidden rounded-full bg-muted" title={`${row.completed} completed, ${row.abandoned} abandoned of ${row.total} games`}>
-            {row.rate != null && (
-              <>
-                <span className="h-full bg-status-completed" style={{ width: `${row.rate}%` }} />
-                <span className="h-full bg-status-abandoned/70" style={{ width: `${100 - row.rate}%` }} />
-              </>
-            )}
-          </span>
-          <span className="text-right tabular-nums">{row.rate == null ? "—" : `${Math.round(row.rate)}%`}</span>
-          <span className="col-start-2 -mt-2 text-[11px] text-muted-foreground">
-            {row.completed} finished · {row.abandoned} abandoned · {row.total} total
-          </span>
-        </li>
-      ))}
-    </ul>
+    <Panel className="p-4 sm:p-5">
+      <div className="mb-4 flex gap-4 text-[13px] text-muted-foreground" aria-hidden="true">
+        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-status-completed" />Finished</span>
+        <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-status-abandoned" />Abandoned</span>
+      </div>
+      <ul className="space-y-4">
+        {rows.map((row) => (
+          <li key={row.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[8rem_minmax(0,1fr)_3.5rem]">
+            <span className="truncate text-[15px]" title={row.label}>{row.label}</span>
+            <span
+              className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={`${row.label}: ${row.completed} finished, ${row.abandoned} abandoned of ${row.total} games`}
+            >
+              {row.rate != null && (
+                <>
+                  <span className="h-full rounded-l-full bg-status-completed" style={{ width: `${row.rate}%` }} />
+                  <span className="h-full rounded-r-full bg-status-abandoned" style={{ width: `${100 - row.rate}%` }} />
+                </>
+              )}
+            </span>
+            <span className={cn("text-right font-mono tabular-nums", row === best ? "text-status-completed" : "")}>{row.rate == null ? "None" : `${Math.round(row.rate)}%`}</span>
+            <span className="col-span-2 col-start-2 font-mono text-[13px] tabular-nums text-muted-foreground">
+              {row.completed} finished · {row.abandoned} abandoned · {row.total} in all
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
-function GameLink({ game, className }) {
+function GameLink({ game, detail }) {
   const { openDetails } = useGameActions();
   const status = getStatusMeta(game.status);
   return (
-    <button type="button" onClick={() => openDetails(game.appId)} className={cn("flex min-w-0 items-center gap-2 text-left text-sm hover:underline", className)}>
-      <span className={cn("h-2 w-2 shrink-0 rounded-full", status.dotClass)} title={status.label} />
-      <span className="truncate">{game.name}</span>
+    <button type="button" onClick={() => openDetails(game.appId)} className="grid min-w-0 grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-left">
+      <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="w-8 rounded" />
+      <span className="block min-w-0">
+        <span className="block truncate text-[15px] hover:underline">{game.name}</span>
+        <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", status.dotClass)} aria-hidden="true" />
+          {detail ?? status.label}
+        </span>
+      </span>
     </button>
   );
 }
@@ -125,85 +134,81 @@ export function LibraryInsights({ games }) {
   const pace = insights.medianRatio;
   const paceSentence =
     pace == null
-      ? "Complete a few games with an HLTB estimate to see how your pace compares."
+      ? "Complete a few games with a HowLongToBeat estimate to see how your pace compares."
       : pace > 1.1
-        ? `You typically take ${formatRatio(pace)} the main-story estimate: you like to take your time.`
+        ? `You usually take ${formatRatio(pace)} the main-story estimate: you like to take your time.`
         : pace < 0.9
-          ? `You typically finish in ${formatRatio(pace)} the main-story estimate: faster than most.`
-          : "You typically finish right around the main-story estimate.";
+          ? `You usually finish in ${formatRatio(pace)} the main-story estimate: faster than most.`
+          : "You usually finish right around the main-story estimate.";
+  const maxRatio = Math.max(2, ...insights.paced.map((item) => item.ratio));
+  const [showAllPaced, setShowAllPaced] = useState(false);
+  const pacedShown = showAllPaced ? insights.paced : insights.paced.slice(0, 6);
 
   return (
-    <div className="space-y-8">
-      <div>
-        <SectionTitle title="You vs HowLongToBeat" detail="Completed games: your Finished Hours (or Steam hours if none recorded) against the HLTB main-story estimate." />
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,18rem)_1fr]">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Typical pace</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="font-display text-3xl font-light tracking-tight">{formatRatio(pace)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Average {formatRatio(insights.averageRatio)} across {insights.paced.length} games
-              </p>
-              <p className="mt-3 text-sm text-muted-foreground">{paceSentence}</p>
-            </CardContent>
-          </Card>
-          {insights.paced.length > 0 && (
-            <ol className="max-h-72 divide-y divide-border overflow-y-auto rounded-card border border-border bg-card px-4">
-              {insights.paced.map(({ game, yourHours, ratio }) => (
-                <li key={game.appId} className="flex items-center justify-between gap-3 py-2">
-                  <GameLink game={game} />
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                    {formatHours(yourHours * 60)} vs {formatHours(game.timeToBeatMainMinutes)} ·{" "}
-                    <span className={ratio > 1 ? "text-status-problem" : "text-status-completed"}>{formatRatio(ratio)}</span>
+    <div className="space-y-14">
+      <PageSection id="pace" title="You against HowLongToBeat" description="Completed games: your Finished Hours (or Steam hours if none recorded) against the main-story estimate.">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+          <Panel className="flex flex-col p-5 sm:p-6">
+            <p className="text-[13px] font-medium text-dim">Typical pace</p>
+            <p className="mt-3 font-mono text-xl font-medium leading-none tracking-[-0.04em] lg:text-2xl">{formatRatio(pace)}</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">Average {formatRatio(insights.averageRatio)} across {insights.paced.length} games</p>
+            <p className="mt-5 text-[15px] leading-relaxed">{paceSentence}</p>
+          </Panel>
+          {insights.paced.length > 0 ? (
+            <Panel className="p-4 sm:p-5">
+            <ol className="space-y-3.5">
+              {pacedShown.map(({ game, yourHours, ratio }) => (
+                <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[minmax(0,1fr)_64px] items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_120px_64px]">
+                  <GameLink game={game} detail={`${minutesToHours(yourHours * 60)}h against ${minutesToHours(game.timeToBeatMainMinutes)}h`} />
+                  {/* the estimate is the line at 1×; your time is the dot either side of it */}
+                  <span className="relative hidden h-2 rounded-full bg-border sm:block" role="img" aria-label={`${formatRatio(ratio)} the estimate`}>
+                    <span className="absolute inset-y-[-3px] w-px bg-dim" style={{ left: `${(1 / maxRatio) * 100}%` }} aria-hidden="true" />
+                    <span className={cn("absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full", ratio > 1 ? "bg-status-problem" : "bg-status-completed")} style={{ left: `${Math.min(ratio / maxRatio, 1) * 100}%` }} aria-hidden="true" />
                   </span>
+                  <span className={cn("text-right font-mono text-[15px] tabular-nums", ratio > 1 ? "text-status-problem" : "text-status-completed")}>{formatRatio(ratio)}</span>
                 </li>
               ))}
             </ol>
+            {insights.paced.length > 6 && (
+              <button type="button" onClick={() => setShowAllPaced((value) => !value)} className="mt-4 inline-flex min-h-11 items-center text-[15px] text-muted-foreground underline underline-offset-4 hover:text-foreground sm:min-h-0">
+                {showAllPaced ? "Show fewer" : `Show all ${insights.paced.length}`}
+              </button>
+            )}
+            </Panel>
+          ) : (
+            <EmptyState title="No completed games with an estimate yet" />
           )}
         </div>
-      </div>
+      </PageSection>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div>
-          <SectionTitle title="Finish rate by length" detail="Of the games you've completed or abandoned, how many you finished, by HLTB main-story length." />
+      <div className="grid gap-14 lg:grid-cols-2 lg:gap-8">
+        <PageSection id="by-length" title="Finish rate by length" description="Of the games you've completed or abandoned, how many you finished, by main-story length.">
           <FinishRateChart rows={insights.byLength} />
-        </div>
-        <div>
-          <SectionTitle title="Finish rate by review score" detail="The same split by Steam review score. Do better-rated games hold you longer?" />
+        </PageSection>
+        <PageSection id="by-score" title="Finish rate by review score" description="The same split by Steam review score. Do better-rated games hold you longer?">
           <FinishRateChart rows={insights.byScore} />
-        </div>
+        </PageSection>
       </div>
 
-      <div>
-        <SectionTitle title="Finish rate by genre" detail="Genres with at least three games you've completed or abandoned. Genres come from Steam store data, which fills in over time." />
-        {insights.byGenre.length ? (
-          <FinishRateChart rows={insights.byGenre} />
-        ) : (
-          <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">Not enough genre data yet.</p>
-        )}
-      </div>
+      <PageSection id="by-genre" title="Finish rate by genre" description="Genres with at least three games you've completed or abandoned. Genres come from Steam store data, which fills in over time.">
+        {insights.byGenre.length ? <FinishRateChart rows={insights.byGenre} /> : <EmptyState title="Not enough genre data yet" />}
+      </PageSection>
 
-      <div>
-        <SectionTitle title="Possible duplicates" detail="Games that look like the same title in different editions (e.g. a remaster or GOTY edition)." />
+      <PageSection id="duplicates" title="Possible duplicates" description="Games that look like the same title in different editions, such as a remaster or a game of the year edition.">
         {insights.duplicates.length ? (
-          <ul className="divide-y divide-border rounded-card border border-border bg-card px-4">
+          <Panel as="ul" className="divide-y divide-border">
             {insights.duplicates.map((group) => (
-              <li key={group.map((game) => game.appId).join("-")} className="flex flex-wrap gap-x-6 gap-y-1 py-2.5">
+              <li key={group.map((game) => game.appId).join("-")} className="grid gap-3 px-4 py-3.5 sm:grid-cols-2 sm:px-5">
                 {group.map((game) => (
-                  <span key={game.appId} className="flex min-w-0 items-center gap-2">
-                    <GameLink game={game} />
-                    <span className="text-xs tabular-nums text-muted-foreground">{formatHours(game.playtimeForeverMinutes)}</span>
-                  </span>
+                  <GameLink key={game.appId} game={game} detail={game.playtimeForeverMinutes ? `${minutesToHours(game.playtimeForeverMinutes)}h played` : "Never launched"} />
                 ))}
               </li>
             ))}
-          </ul>
+          </Panel>
         ) : (
-          <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">No likely duplicates found.</p>
+          <EmptyState title="No likely duplicates found" />
         )}
-      </div>
+      </PageSection>
     </div>
   );
 }

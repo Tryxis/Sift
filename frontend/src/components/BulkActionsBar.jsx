@@ -9,7 +9,7 @@ export function BulkActionsBar({ count, matchingCount, onSelectAllMatching, onCl
   if (!count) return null;
 
   return (
-    <div className="sticky top-2 z-30 mb-3 flex flex-wrap items-center gap-2 rounded-card border border-status-playing/40 bg-popover/95 px-3 py-2 text-sm shadow-[0_8px_30px_hsl(220_33%_2%/0.6)] backdrop-blur">
+    <div className="sticky top-2 z-30 mb-3 flex flex-wrap items-center gap-2 rounded-card border border-status-playing/40 bg-popover/95 px-3 py-2 text-sm shadow-[0_8px_30px_hsl(30_20%_2%/0.6)]">
       <span className="font-medium tabular-nums">{count} selected</span>
       {count < matchingCount && (
         <button type="button" onClick={onSelectAllMatching} className="text-xs text-status-playing hover:underline">

@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Copy, RefreshCw, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CoverThumb, EmptyState, Meter, PageSection, Panel, Segmented } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { formatDate, formatHours } from "@/lib/format";
+import { formatDate, formatHours, minutesToHours } from "@/lib/format";
 import { STATUS_META } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { TimeSeriesChart } from "./charts/TimeSeriesChart";
-import { GameCover } from "./GameCover";
 import { useGameActions } from "./GameActions";
 
 const MONTHS = 24;
-const TIMELINE_PAGE = 60;
+const TIMELINE_PAGE = 24;
 const SHELF_SHOWN = 6;
 
 /** Statuses that mean a decision was made about a game: it's been sifted out of the backlog. */
@@ -56,48 +55,36 @@ function siftedIn(events, year) {
   return [...latest.values()].filter((event) => SIFTED_STATUSES.includes(event.toStatus));
 }
 
-function Tile({ title, value, detail, onClick, isSelected, className, wrapDetail = false }) {
-  const card = (
-    <Card className={cn("h-full transition-colors", isSelected && "border-foreground/50", !onClick && className)}>
-      <CardHeader className="p-4 pb-1.5 sm:p-5 sm:pb-2">
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
-        <p className="truncate font-display text-2xl font-light tracking-tight sm:text-3xl">{value}</p>
-        {detail && <p className={cn("mt-1 text-xs text-muted-foreground", wrapDetail ? "line-clamp-2" : "truncate")}>{detail}</p>}
-      </CardContent>
-    </Card>
+function Tile({ title, value, detail, onClick, isSelected, className }) {
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-2 text-[13px] font-medium text-dim">
+        {title}
+        {onClick && <span className={cn("h-1.5 w-1.5 rounded-full", isSelected ? "bg-accent" : "bg-transparent")} aria-hidden="true" />}
+      </span>
+      <span className="mt-2.5 block truncate font-mono text-[22px] font-medium leading-none tracking-[-0.04em] tabular-nums sm:text-2xl">{value}</span>
+      {detail && <span className="mt-2 line-clamp-2 block text-[13px] text-muted-foreground">{detail}</span>}
+    </>
   );
-  if (!onClick) return card;
+  const classes = cn("block min-w-0 bg-card p-4 text-left sm:p-5", className);
+  if (!onClick) return <div className={classes}>{body}</div>;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={isSelected}
       title="Show these games below"
-      className={cn("rounded-card text-left [&>div]:hover:border-border-strong", className)}
+      className={cn(classes, "transition-colors hover:bg-card-2", isSelected && "bg-card-2 shadow-[inset_0_-2px_0_hsl(var(--accent))]")}
     >
-      {card}
+      {body}
     </button>
   );
 }
 
-function SectionTitle({ title, detail, children }) {
-  return (
-    <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function GameButton({ appId, name }) {
+function GameButton({ appId, name, className }) {
   const { openDetails } = useGameActions();
   return (
-    <button type="button" onClick={() => openDetails(appId)} className="min-w-0 truncate text-left hover:underline">
+    <button type="button" onClick={() => openDetails(appId)} className={cn("-my-2.5 min-w-0 truncate py-2.5 text-left hover:underline sm:my-0 sm:py-0", className)}>
       {name}
     </button>
   );
@@ -118,35 +105,29 @@ function ShelfCard({ event, game, hours, showStatus }) {
   const { openDetails } = useGameActions();
   const finishedOn = new Date(event.changedUtc);
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => openDetails(event.appId)}
-        className="group block w-full overflow-hidden rounded-card border border-border bg-abyss text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div className="relative">
-          <GameCover appId={event.appId} name={event.name} src={game?.headerImageUrl} className="rounded-none border-0" />
-          <span className="absolute left-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm">
+    <li className="min-w-0" data-app-id={event.appId}>
+      <button type="button" onClick={() => openDetails(event.appId)} className="zoom-on-hover group block w-full text-left" aria-label={`${event.name}, ${STATUS_META[event.toStatus]?.label ?? event.toStatus} on ${formatDate(event.changedUtc)}. Open details`}>
+        <span className="relative block overflow-hidden rounded-xl">
+          <CoverThumb appId={event.appId} name={event.name} headerImageUrl={game?.headerImageUrl} className="rounded-xl" />
+          <span className="absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 text-[13px] font-medium">
             {finishedOn.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
           </span>
           {showStatus && (
-            <span className="absolute bottom-2 left-2 rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm">
+            <span className="absolute bottom-2 left-2 rounded-md bg-background px-2 py-0.5 text-[13px] font-medium">
               <StatusTag status={event.toStatus} />
             </span>
           )}
-        </div>
-        <div className="space-y-1 px-3 py-2">
-          <p className="truncate text-sm font-medium group-hover:underline" title={event.name}>{event.name}</p>
-          <p className="flex items-center justify-between gap-2 text-xs tabular-nums text-muted-foreground">
-            <span>{hours > 0 ? formatHours(hours * 60) : "No hours logged"}</span>
-            {game?.reviewScore != null && (
-              <span className="inline-flex items-center gap-1" title="Steam review score">
-                <ThumbsUp className="h-3 w-3" aria-hidden="true" />
-                {Math.round(game.reviewScore)}%
-              </span>
-            )}
-          </p>
-        </div>
+        </span>
+        <span className="mt-2.5 block truncate text-[15px] font-medium group-hover:underline" title={event.name}>{event.name}</span>
+        <span className="flex items-center justify-between gap-2 font-mono text-[13px] tabular-nums text-muted-foreground">
+          <span>{hours > 0 ? formatHours(hours * 60) : "No hours"}</span>
+          {game?.reviewScore != null && (
+            <span className="inline-flex items-center gap-1" title="Steam review score">
+              <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+              {Math.round(game.reviewScore)}%
+            </span>
+          )}
+        </span>
       </button>
     </li>
   );
@@ -169,12 +150,12 @@ function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
   const chips = [["All", "All", sifted.length], ...SIFTED_STATUSES.map((status) => [status, STATUS_META[status].label, counts.get(status)])];
 
   return (
-    <div className="rounded-card border border-border bg-card p-4 lg:col-span-2">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="text-sm font-medium text-muted-foreground">Sifted in {year}</h3>
-        {sorted.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">Newest first</span>}
+    <Panel className="p-4 sm:p-5 lg:col-span-2">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-[15px] font-medium">Sifted in {year}</h3>
+        {sorted.length > 0 && <span className="text-[13px] text-dim">Newest first</span>}
       </div>
-      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Show games by status">
+      <div className="mb-5 flex flex-wrap gap-1.5" role="group" aria-label="Show games by status">
         {chips.map(([id, label, count]) => (
           <button
             key={id}
@@ -186,35 +167,35 @@ function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
               setShowAll(false);
             }}
             className={cn(
-              "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-40",
-              group === id ? "border-foreground/60 bg-muted text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground"
+              "flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors disabled:opacity-40 sm:h-8",
+              group === id ? "border-foreground bg-foreground/[0.06] text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground"
             )}
           >
             {id !== "All" && <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_META[id].dotClass)} aria-hidden="true" />}
             {label}
-            <span className="tabular-nums">{count}</span>
+            <span className="font-mono text-[13px] tabular-nums text-dim">{count}</span>
           </button>
         ))}
       </div>
       {sorted.length ? (
         <>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4">
             {shown.map((item) => (
               <ShelfCard key={item.event.appId} event={item.event} game={item.game} hours={gameHours(item)} showStatus={group === "All"} />
             ))}
           </ul>
           {sorted.length > SHELF_SHOWN && (
-            <Button variant="ghost" size="sm" className="mt-3" onClick={() => setShowAll((value) => !value)}>
+            <Button variant="outline" size="sm" className="mt-5" onClick={() => setShowAll((value) => !value)}>
               {showAll ? "Show fewer" : `Show all ${sorted.length}`}
             </Button>
           )}
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[15px] text-muted-foreground">
           {group === "All" ? `Nothing sifted in ${year} yet.` : `Nothing marked ${STATUS_META[group].label} in ${year} yet.`}
         </p>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -271,38 +252,38 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
   };
 
   return (
-    <section>
-      <SectionTitle
-        title="Year in review"
-        detail={
-          review.firstTrackedMonth && review.firstTrackedMonth !== `${year}-01`
-            ? `Hours played are tracked from ${monthLabel(review.firstTrackedMonth, true)}.`
-            : undefined
-        }
-      >
-        <div className="flex items-center gap-2">
-          <label className="sr-only" htmlFor="review-year">Year</label>
-          <select
-            id="review-year"
-            value={year}
-            onChange={(event) => onYearChange(Number(event.target.value))}
-            className="h-8 rounded-full border border-border-strong bg-abyss px-3 text-[13px]"
-          >
-            {years.map((option) => <option key={option} value={option}>{option}</option>)}
-          </select>
+    <PageSection
+      id="year"
+      title={`${year} in review`}
+      description={
+        review.sifted.length
+          ? `${review.sifted.length} ${review.sifted.length === 1 ? "game" : "games"} sifted out of the backlog${review.breakdown ? `: ${review.breakdown}` : ""}.`
+          : `No decisions made in ${year} yet.`
+      }
+      actions={
+        <>
+          {years.length > 1 && years.length <= 4 ? (
+            <Segmented label="Year" options={years.map((option) => ({ id: option, label: String(option) }))} value={year} onChange={onYearChange} />
+          ) : years.length > 4 ? (
+            <>
+              <label className="sr-only" htmlFor="review-year">Year</label>
+              <select id="review-year" value={year} onChange={(event) => onYearChange(Number(event.target.value))} className="h-11 rounded-well border border-border-strong bg-card px-3 text-sm sm:h-9">
+                {years.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </>
+          ) : null}
           <Button variant="outline" size="sm" onClick={copySummary}>
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            <Copy className="h-4 w-4" aria-hidden="true" />
             Copy summary
           </Button>
-        </div>
-      </SectionTitle>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border md:grid-cols-5">
         <Tile
           title="Sifted"
           value={review.sifted.length}
           detail={review.breakdown || `No decisions made in ${year} yet`}
-          wrapDetail
           onClick={() => setGroup("All")}
           isSelected={group === "All"}
           className="col-span-2 md:col-span-1"
@@ -310,7 +291,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
         <Tile
           title="Finished"
           value={review.finished.length}
-          detail={review.finished.length ? `${Math.round(review.finishedTotal).toLocaleString()} hrs to finish them` : null}
+          detail={review.finished.length ? `${Math.round(review.finishedTotal).toLocaleString()}h to finish them` : null}
           onClick={() => setGroup("Completed")}
           isSelected={group === "Completed"}
         />
@@ -328,7 +309,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
         />
         <Tile
           title="Best-rated finish"
-          value={review.bestRated ? `${Math.round(review.bestRated.game.reviewScore)}%` : "—"}
+          value={review.bestRated ? `${Math.round(review.bestRated.game.reviewScore)}%` : "None yet"}
           detail={review.bestRated?.event.name}
           className="col-span-2 md:col-span-1"
         />
@@ -336,28 +317,31 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <SiftedShelf year={year} sifted={review.sifted} group={group} onGroupChange={setGroup} gameHours={review.finishedHours} />
-        <div className="rounded-card border border-border bg-card p-4">
-          <h3 className="mb-2 text-sm font-medium text-muted-foreground">Most played in {year}</h3>
+        <Panel className="p-4 sm:p-5">
+          <h3 className="mb-4 text-[15px] font-medium">Most played in {year}</h3>
           {review.mostPlayed.length ? (
-            <ol className="space-y-1.5 text-sm">
+            <ol className="space-y-4">
               {review.mostPlayed.map((game, index) => (
-                <li key={game.appId} className="flex items-center justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="w-4 shrink-0 text-xs tabular-nums text-muted-foreground">{index + 1}</span>
-                    <GameButton appId={game.appId} name={game.name} />
-                  </span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatHours(game.minutes)}</span>
+                <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[20px_36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
+                  <span className="font-mono text-[13px] tabular-nums text-dim">{index + 1}</span>
+                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={gamesById.get(game.appId)?.headerImageUrl} className="row-span-2 w-9 rounded" />
+                  <GameButton appId={game.appId} name={game.name} className="text-[15px]" />
+                  <span className="font-mono text-[13px] tabular-nums">{minutesToHours(game.minutes)}h</span>
+                  <Meter percent={(game.minutes / review.mostPlayed[0].minutes) * 100} className="col-span-2 col-start-3" />
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[15px] text-muted-foreground">
               No tracked playtime in {year}. Sift counts the hours Steam adds between syncs, so this fills in once you play and sync again on a later day.
             </p>
           )}
-        </div>
+          {review.firstTrackedMonth && review.firstTrackedMonth !== `${year}-01` && (
+            <p className="mt-4 text-[13px] text-dim">Hours are tracked from {monthLabel(review.firstTrackedMonth, true)}.</p>
+          )}
+        </Panel>
       </div>
-    </section>
+    </PageSection>
   );
 }
 
@@ -421,38 +405,38 @@ function Trends({ events, monthly, games }) {
   }, [events, monthly, games]);
 
   return (
-    <section>
-      <SectionTitle title="Trends" detail="The last 12 months." />
+    <PageSection id="trends" title="Trends" description="The last 12 months.">
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-card border border-border bg-card p-4">
-          <h3 className="mb-3 text-sm font-medium">Hours played per month</h3>
+        <Panel className="p-4 sm:p-5">
+          <h3 className="mb-4 text-[15px] font-medium">Hours played per month</h3>
           {trends.hours.length ? (
-            <TimeSeriesChart data={trends.hours} label="Hours played per month" format={(value) => `${value.toLocaleString()} hrs`} colorVar="--status-playing" />
+            <TimeSeriesChart data={trends.hours} label="Hours played per month" format={(value) => `${value.toLocaleString()}h`} colorVar="--status-playing" />
           ) : (
-            <p className="text-sm text-muted-foreground">Builds up from each sync. Check back after you&apos;ve played and synced.</p>
+            <p className="text-[15px] text-muted-foreground">Builds up from each sync. Check back after you&apos;ve played and synced.</p>
           )}
-        </div>
-        <div className="rounded-card border border-border bg-card p-4">
-          <h3 className="mb-3 text-sm font-medium">Games finished per month</h3>
+        </Panel>
+        <Panel className="p-4 sm:p-5">
+          <h3 className="mb-4 text-[15px] font-medium">Games finished per month</h3>
           <TimeSeriesChart data={trends.finished} label="Games finished per month" format={(value) => `${value} ${value === 1 ? "game" : "games"}`} colorVar="--status-completed" />
-        </div>
-        <div className="rounded-card border border-border bg-card p-4">
-          <h3 className="mb-3 text-sm font-medium">Backlog size</h3>
+        </Panel>
+        <Panel className="p-4 sm:p-5">
+          <h3 className="mb-4 text-[15px] font-medium">Backlog size</h3>
           {trends.backlog.length > 1 ? (
             <>
               <TimeSeriesChart kind="line" data={trends.backlog} label="Backlog size at month end" format={(value) => `${value} games`} colorVar="--status-backlog" />
-              <p className="mt-2 text-[11px] text-muted-foreground">From status changes; games newly added to your library aren&apos;t counted.</p>
+              <p className="mt-2 text-[13px] text-muted-foreground">From status changes; games newly added to your library aren&apos;t counted.</p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Needs at least two months of status changes.</p>
+            <p className="text-[15px] text-muted-foreground">Needs at least two months of status changes.</p>
           )}
-        </div>
+        </Panel>
       </div>
-    </section>
+    </PageSection>
   );
 }
 
-function Timeline({ events }) {
+function Timeline({ events, games }) {
+  const headers = useMemo(() => new Map(games.map((game) => [game.appId, game.headerImageUrl])), [games]);
   const [shown, setShown] = useState(TIMELINE_PAGE);
   const groups = useMemo(() => {
     const byMonth = new Map();
@@ -464,40 +448,39 @@ function Timeline({ events }) {
   }, [events, shown]);
 
   return (
-    <section>
-      <SectionTitle title="Timeline" detail="Every status change, newest first." />
+    <PageSection id="timeline" title="Timeline" description="Every status change, newest first.">
       {events.length ? (
-        <div className="space-y-5">
+        <Panel className="p-4 sm:p-5">
           {groups.map(([key, monthEvents]) => (
-            <div key={key}>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{monthLabel(key, true)}</h3>
-              <ol className="divide-y divide-border rounded-card border border-border bg-card px-4">
+            <div key={key} className="relative border-l border-border pb-6 pl-5 last:pb-0 sm:pl-6">
+              <span className="absolute -left-[5px] top-1 h-[9px] w-[9px] rounded-full border border-border-strong bg-background" aria-hidden="true" />
+              <h3 className="text-[13px] font-medium text-dim">{monthLabel(key, true)}</h3>
+              <ol className="mt-3 space-y-3">
                 {monthEvents.map((event) => (
-                  <li key={event.id} className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-2 text-sm sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
-                    <span className="text-xs tabular-nums text-muted-foreground">{formatDate(event.changedUtc, { short: true }).replace(/ \d{4}$/, "")}</span>
-                    <GameButton appId={event.appId} name={event.name} />
-                    <span className="col-start-2 flex items-center gap-2 text-xs text-muted-foreground sm:col-start-3">
+                  <li key={event.id} data-app-id={event.appId} className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[32px_minmax(0,1fr)_auto_64px] sm:gap-x-4">
+                    <CoverThumb appId={event.appId} name={event.name} headerImageUrl={headers.get(event.appId)} className="row-span-2 w-8 rounded sm:row-span-1" />
+                    <GameButton appId={event.appId} name={event.name} className="text-[15px]" />
+                    <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                       <StatusTag status={event.fromStatus} />
-                      <ArrowRight className="h-3 w-3" aria-label="to" />
+                      <ArrowRight className="h-3.5 w-3.5" aria-label="to" />
                       <span className="text-foreground"><StatusTag status={event.toStatus} /></span>
                     </span>
+                    <span className="hidden text-right font-mono text-[13px] tabular-nums text-dim sm:block">{formatDate(event.changedUtc, { short: true }).replace(/ \d{4}$/, "")}</span>
                   </li>
                 ))}
               </ol>
             </div>
           ))}
           {shown < events.length && (
-            <Button variant="outline" size="sm" onClick={() => setShown((count) => count + TIMELINE_PAGE)}>
+            <Button variant="outline" size="sm" className="mt-5" onClick={() => setShown((count) => count + TIMELINE_PAGE)}>
               Show older ({events.length - shown} more)
             </Button>
           )}
-        </div>
+        </Panel>
       ) : (
-        <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">
-          No status changes recorded yet. From now on, every change you make is logged here with its date.
-        </p>
+        <EmptyState title="No status changes yet">From now on, every change you make is logged here with its date.</EmptyState>
       )}
-    </section>
+    </PageSection>
   );
 }
 
@@ -517,22 +500,22 @@ export function HistoryTab({ steamId, games }) {
 
   if (error) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-status-abandoned/40 bg-status-abandoned/10 p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-card border border-status-problem/40 bg-status-problem/10 p-4 text-[15px]">
         History couldn&apos;t be loaded: {error.message}
         <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Retry
         </Button>
       </div>
     );
   }
-  if (!events || !monthly) return <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">Loading history…</p>;
+  if (!events || !monthly) return <Panel className="p-5 text-[15px] text-muted-foreground" role="status">Loading history…</Panel>;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-14">
       <YearInReview year={year} years={years} onYearChange={setYear} events={events} monthly={monthly} games={games} />
       <Trends events={events} monthly={monthly} games={games} />
-      <Timeline events={events} />
+      <Timeline events={events} games={games} />
     </div>
   );
 }

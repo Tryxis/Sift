@@ -3,38 +3,42 @@
 @tailwind utilities;
 
 /*
-  Palette (hex source values, stored as HSL channels for Tailwind alpha support):
-  Void      #0b0e13  page
-  Hull      #11151c  cards, popovers
-  Abyss     #06080c  inset wells (inputs)
-  Gunmetal  #1c212a  hairline borders
-  Bulkhead  #2c303b  chip / pill borders
-  Starlight #e9ecf2  text
-  Dust      #8b93a3  secondary text
-  Status: Steel #7d889b, Plasma Blue #4d8dff, Aurora Mint #4fdcaa, Sky #38c9ff, Plasma Red #ff5a78, Problem Peach #f4a261, Slate #4a5160
+  Palette: warm black and gold (hex source values, stored as HSL channels for Tailwind alpha support).
+  The near-black ground lets the cover art carry the colour; gold marks the one main action and "Playing".
+  Ground   #0c0a08   Card  #181512   Card 2 #1f1b17   Rail #110e0b   Well #090806
+  Ink      #f6f2ec   Muted #aea89f (7.7:1 on a card, text people read)   Dim #8f8a84 (5.8:1, labels and counts only)
+  Lines    #2a2520 / #3a332c   Gold #c9a45a (hover #e2c07c)
+  Status: Backlog #8f8a84, Playing #c9a45a, Completed #84b48f, Completed before #6ea9b6,
+          Abandoned #8f857c, Problem #d8684e, Other #5f5a54
 */
 @layer base {
   :root {
-    --background: 216 27% 6%;
-    --card: 217 24% 9%;
-    --popover: 217 24% 9%;
-    --abyss: 220 33% 4%;
-    --foreground: 220 27% 93%;
-    --muted: 217 20% 13%;
-    --muted-foreground: 219 11% 59%;
-    --border: 218 20% 14%;
-    --border-strong: 223 15% 20%;
-    --ring: 219 100% 65%;
-    --primary: 220 27% 93%;
-    --primary-foreground: 216 27% 6%;
+    --background: 30 20% 4%;
+    --card: 30 14% 8%;
+    --card-2: 30 15% 11%;
+    --rail: 30 21% 5%;
+    --popover: 30 14% 8%;
+    --abyss: 40 20% 3%;
+    --foreground: 36 36% 95%;
+    --muted: 30 15% 11%;
+    --muted-foreground: 36 8% 65%;
+    --dim: 33 5% 54%;
+    --border: 30 14% 15%;
+    --border-strong: 30 14% 20%;
+    --ring: 40 51% 57%;
+    --primary: 36 36% 95%;
+    --primary-foreground: 30 20% 4%;
+    --accent: 40 51% 57%;
+    --accent-hover: 40 64% 69%;
+    --accent-foreground: 30 20% 4%;
 
-    --status-backlog: 218 12% 55%;
-    --status-playing: 219 100% 65%;
-    --status-completed: 158 67% 59%;
-    --status-completed-before: 194 100% 61%;
-    --status-abandoned: 349 100% 68%;
-    --status-problem: 28 86% 67%;
-    --status-na: 220 13% 33%;
+    --status-backlog: 33 5% 54%;
+    --status-playing: 40 51% 57%;
+    --status-completed: 134 24% 61%;
+    --status-completed-before: 191 33% 57%;
+    --status-abandoned: 28 8% 52%;
+    --status-problem: 11 64% 58%;
+    --status-na: 33 6% 35%;
 
     color-scheme: dark;
   }
@@ -44,11 +48,13 @@
   }
 
   html {
+    scroll-behavior: smooth;
     scroll-padding-top: env(safe-area-inset-top, 0px);
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-background font-sans text-[15px] text-foreground antialiased;
+    font-feature-settings: "ss01";
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
@@ -65,10 +71,17 @@
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-ring/60 ring-offset-2 ring-offset-background;
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 
+  /* Numbers line up: hours, counts and percentages use the mono face's tabular figures. */
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+
   @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
@@ -77,16 +90,21 @@
 }
 
 @layer components {
-  /* The system's one signature flourish: a soft nebula behind the header. */
-  .nebula {
-    position: absolute;
-    inset: -160px 0 auto 0;
-    height: 520px;
-    pointer-events: none;
-    background:
-      radial-gradient(40% 60% at 22% 40%, hsl(252 90% 60% / 0.22), transparent 70%),
-      radial-gradient(35% 55% at 70% 20%, hsl(219 100% 60% / 0.16), transparent 70%),
-      radial-gradient(30% 40% at 55% 70%, hsl(170 70% 50% / 0.08), transparent 70%);
-    filter: blur(20px);
+  /* One entrance on load for a page's lead block: rises 14px and fades in, once. */
+  .enter > * { animation: sift-rise 0.7s cubic-bezier(.2, .7, .2, 1) both; }
+  .enter > *:nth-child(2) { animation-delay: 60ms; }
+  .enter > *:nth-child(3) { animation-delay: 120ms; }
+  .enter > *:nth-child(4) { animation-delay: 180ms; }
+  @keyframes sift-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* Hover lift for linked cards: 2px, on a fine pointer only. */
+  @media (hover: hover) and (pointer: fine) {
+    .lift { transition: transform 0.2s cubic-bezier(.2, .7, .2, 1), border-color 0.2s, box-shadow 0.2s; }
+    .lift:hover { transform: translateY(-2px); }
+    .zoom-on-hover img { transition: transform 0.5s cubic-bezier(.2, .7, .2, 1); }
+    .zoom-on-hover:hover img { transform: scale(1.03); }
   }
+
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }

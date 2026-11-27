@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { Clock, ExternalLink, RefreshCw, ThumbsUp } from "lucide-react";
+import { ExternalLink, RefreshCw, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CoverThumb, EmptyState, PageSection, Panel, Segmented, StatStrip, StatTile } from "@/components/ui/page";
 import { api } from "@/lib/api";
-import { formatHours, hoursLeftToBeat } from "@/lib/format";
+import { formatRelativeTime, hoursLeftToBeat, minutesToHours } from "@/lib/format";
 import { cachedRequest } from "@/lib/remoteCache";
 import { cn } from "@/lib/utils";
-import { GameCover } from "./GameCover";
 
 const SORTS = [
-  ["rank", "Your wishlist order"],
-  ["review", "Best reviewed"],
-  ["short", "Shortest"],
-  ["discount", "Biggest discount"],
+  { id: "rank", label: "Your order" },
+  { id: "review", label: "Best reviewed" },
+  { id: "short", label: "Shortest" },
+  { id: "value", label: "Cost per hour" },
+  { id: "discount", label: "On sale" },
 ];
 
 function useWishlist(steamId) {
@@ -65,6 +66,72 @@ function useTimesToBeat(items) {
   return times;
 }
 
+/**
+ * Steam sends prices already formatted for the shopper's region ("£12.99", "12,99€", "$1,299.00").
+ * Reads the amount and keeps the currency marks either side, so a cost per hour can be written the same way.
+ */
+function parsePrice(formatted) {
+  if (!formatted) return null;
+  const match = formatted.match(/^([^\d]*)([\d.,\s]+)([^\d]*)$/);
+  if (!match) return null;
+  const [, prefix, digits, suffix] = match;
+  const clean = digits.replace(/\s/g, "");
+  const lastSeparator = Math.max(clean.lastIndexOf("."), clean.lastIndexOf(","));
+  const hasDecimals = lastSeparator !== -1 && clean.length - lastSeparator - 1 === 2;
+  const amount = hasDecimals
+    ? Number(`${clean.slice(0, lastSeparator).replace(/[.,]/g, "")}.${clean.slice(lastSeparator + 1)}`)
+    : Number(clean.replace(/[.,]/g, ""));
+  return Number.isFinite(amount) ? { amount, prefix: prefix.trim(), suffix: suffix.trim(), decimal: hasDecimals ? clean[lastSeparator] : "." } : null;
+}
+
+function perHour(price, minutes) {
+  if (!price || !minutes || minutes < 60) return null;
+  const value = price.amount / (minutes / 60);
+  const text = value.toFixed(2).replace(".", price.decimal);
+  return { value, label: `${price.prefix}${text}${price.suffix}/h` };
+}
+
+function WishCard({ item, rank }) {
+  const hours = item.mainMinutes == null ? null : minutesToHours(item.mainMinutes);
+  return (
+    <li className="min-w-0">
+      <a
+        href={`https://store.steampowered.com/app/${item.appId}`}
+        target="_blank"
+        rel="noreferrer"
+        className="zoom-on-hover group block min-w-0"
+        aria-label={`${item.name} on the Steam store (opens in a new tab)`}
+      >
+        <span className="relative block overflow-hidden rounded-xl">
+          <CoverThumb appId={item.appId} name={item.name} headerImageUrl={item.headerImageUrl} className="rounded-xl" />
+          {rank != null && <span className="absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 font-mono text-[13px] font-medium">#{rank}</span>}
+          {item.comingSoon && <span className="absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 text-[13px] font-medium text-status-problem">Unreleased</span>}
+          <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-background text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
+            <ExternalLink className="h-3.5 w-3.5" />
+          </span>
+          <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md bg-background py-0.5 pl-1 pr-2 font-mono text-[13px] font-medium">
+            {item.discountPercent > 0 && <span className="rounded bg-status-completed px-1 text-accent-foreground">-{item.discountPercent}%</span>}
+            {item.isFree ? "Free" : item.priceFormatted ?? "No price"}
+          </span>
+        </span>
+        <span className="mt-2.5 line-clamp-3 text-[15px] font-medium leading-snug group-hover:underline">{item.name}</span>
+        <span className="flex flex-wrap gap-x-3 font-mono text-[13px] tabular-nums text-muted-foreground">
+          {item.reviewScore != null && (
+            <span className="flex items-center gap-1" title={`${item.reviewCount?.toLocaleString() ?? "?"} reviews`}>
+              <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only">Reviews </span>
+              {Math.round(item.reviewScore)}%
+            </span>
+          )}
+          {!item.comingSoon && <span title="HowLongToBeat main story">{item.timeLoading ? "…" : hours == null ? "No estimate" : `${hours}h`}</span>}
+          {item.costPerHour && <span className="text-foreground" title="Price over the main story's hours">{item.costPerHour.label}</span>}
+        </span>
+        {item.addedUtc && <span className="block text-[13px] text-dim">Wished {formatRelativeTime(item.addedUtc)}</span>}
+      </a>
+    </li>
+  );
+}
+
 export function WishlistTab({ steamId, games }) {
   const { items, error, isLoading, reload } = useWishlist(steamId);
   const lookedUp = useTimesToBeat(items);
@@ -77,11 +144,15 @@ export function WishlistTab({ steamId, games }) {
 
   const rows = useMemo(() => {
     if (!items) return [];
-    const withTimes = items.map((item) => ({
-      ...item,
-      mainMinutes: item.timeToBeatMainMinutes ?? lookedUp[item.appId] ?? null,
-      timeLoading: item.timeToBeatMainMinutes == null && !item.comingSoon && !(item.appId in lookedUp),
-    }));
+    const withTimes = items.map((item) => {
+      const mainMinutes = item.timeToBeatMainMinutes ?? lookedUp[item.appId] ?? null;
+      return {
+        ...item,
+        mainMinutes,
+        timeLoading: item.timeToBeatMainMinutes == null && !item.comingSoon && !(item.appId in lookedUp),
+        costPerHour: item.isFree ? null : perHour(parsePrice(item.priceFormatted), mainMinutes),
+      };
+    });
     const byNullsLast = (read, direction = 1) => (a, b) => {
       const left = read(a);
       const right = read(b);
@@ -91,97 +162,59 @@ export function WishlistTab({ steamId, games }) {
     };
     if (sort === "review") withTimes.sort(byNullsLast((item) => item.reviewScore, -1));
     if (sort === "short") withTimes.sort(byNullsLast((item) => item.mainMinutes));
-    if (sort === "discount") withTimes.sort(byNullsLast((item) => item.discountPercent || null, -1));
+    if (sort === "value") withTimes.sort(byNullsLast((item) => item.costPerHour?.value));
+    if (sort === "discount") return withTimes.filter((item) => item.discountPercent > 0).sort((a, b) => b.discountPercent - a.discountPercent);
     return withTimes;
   }, [items, lookedUp, sort]);
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Wishlist</h2>
-          <p className="text-sm text-muted-foreground">
-            Before you buy: you have <span className="text-foreground">{backlog.unplayed} unplayed</span> backlog games
-            {backlog.gameCount ? <> and about <span className="text-foreground">{backlog.hours.toLocaleString()} hrs</span> of main stories left</> : null}.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="sr-only" htmlFor="wishlist-sort">Sort wishlist</label>
-          <select
-            id="wishlist-sort"
-            value={sort}
-            onChange={(event) => setSort(event.target.value)}
-            className="h-8 rounded-full border border-border-strong bg-abyss px-3 text-[13px]"
-          >
-            {SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-          <Button variant="ghost" size="icon" onClick={reload} disabled={isLoading} aria-label="Refresh wishlist">
-            <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
-          </Button>
-        </div>
-      </div>
+  const onSale = items?.filter((item) => item.discountPercent > 0).length ?? 0;
 
-      {isLoading && !items ? (
-        <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">Loading your wishlist…</p>
-      ) : error ? (
-        <p className="rounded-card border border-status-abandoned/40 bg-status-abandoned/10 p-4 text-sm">
-          The wishlist couldn't be loaded: {error.message}
-        </p>
-      ) : !rows.length ? (
-        <p className="rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">
-          This wishlist is empty or private. Wishlists follow the profile&apos;s Game details privacy setting on Steam.
-        </p>
-      ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-card">
-          {rows.map((item, index) => (
-            <li key={item.appId} className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4">
-              {sort === "rank" && <span className="hidden w-5 shrink-0 text-xs tabular-nums text-muted-foreground sm:block">{index + 1}</span>}
-              <div className="w-24 shrink-0 overflow-hidden rounded-md sm:w-32">
-                <GameCover appId={item.appId} name={item.name} src={item.headerImageUrl} className="rounded-none border-0" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <a
-                  href={`https://store.steampowered.com/app/${item.appId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 text-sm font-medium hover:underline"
-                >
-                  <span className="truncate">{item.name}</span>
-                  <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </a>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                  {item.comingSoon && <span className="rounded-full border border-status-problem/50 px-1.5 text-status-problem">Unreleased</span>}
-                  {item.releaseDate && <span>{item.releaseDate}</span>}
-                  {item.reviewScore != null && (
-                    <span className="flex items-center gap-1 tabular-nums" title={`${item.reviewCount?.toLocaleString() ?? "?"} reviews`}>
-                      <ThumbsUp className="h-3 w-3" aria-hidden="true" />
-                      {Math.round(item.reviewScore)}%
-                    </span>
-                  )}
-                  {!item.comingSoon && (
-                    <span className="flex items-center gap-1 tabular-nums" title="HowLongToBeat main story">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      {item.timeLoading ? "…" : item.mainMinutes == null ? "—" : formatHours(item.mainMinutes)}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="shrink-0 text-right text-sm tabular-nums">
-                {item.isFree ? (
-                  "Free"
-                ) : (
-                  <>
-                    {item.discountPercent > 0 && (
-                      <span className="mr-1.5 rounded bg-status-completed/20 px-1.5 py-0.5 text-xs font-medium text-status-completed">-{item.discountPercent}%</span>
-                    )}
-                    {item.priceFormatted ?? <span className="text-muted-foreground">—</span>}
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+  return (
+    <div className="space-y-8">
+      <PageSection
+        id="wishlist"
+        title="Wishlist"
+        description="Before you buy, here's what's already waiting in your library."
+        actions={
+          <Button variant="outline" size="sm" onClick={reload} disabled={isLoading}>
+            <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} aria-hidden="true" />
+            Refresh wishlist
+          </Button>
+        }
+      >
+        <StatStrip className="lg:grid-cols-4">
+          <StatTile label="Unplayed in your backlog" value={backlog.unplayed} detail="Games you own and never launched" />
+          <StatTile label="Main stories left" value={backlog.gameCount ? backlog.hours.toLocaleString() : "None"} unit={backlog.gameCount ? "h" : undefined} detail={backlog.gameCount ? `Across ${backlog.gameCount} unfinished games` : "No estimates yet"} />
+          <StatTile label="On your wishlist" value={items?.length ?? "…"} detail={items ? `${items.filter((item) => item.comingSoon).length} not out yet` : "Loading"} />
+          <StatTile label="On sale now" value={items ? onSale : "…"} tone={onSale ? "bg-status-completed" : undefined} detail={onSale ? "Discounted on Steam today" : "Nothing discounted"} />
+        </StatStrip>
+      </PageSection>
+
+      <div className="space-y-5">
+        <Segmented label="Sort the wishlist" options={SORTS} value={sort} onChange={setSort} />
+        {isLoading && !items ? (
+          <Panel className="p-5 text-[15px] text-muted-foreground" role="status">Loading your wishlist…</Panel>
+        ) : error ? (
+          <p className="rounded-card border border-status-problem/40 bg-status-problem/10 p-4 text-[15px]">The wishlist couldn&apos;t be loaded: {error.message}</p>
+        ) : !rows.length ? (
+          <EmptyState title={sort === "discount" ? "Nothing on sale" : "No wishlist to show"}>
+            {sort === "discount"
+              ? "None of your wishlisted games is discounted today."
+              : "This wishlist is empty or private. Wishlists follow the profile's Game details privacy setting on Steam."}
+          </EmptyState>
+        ) : (
+          <>
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              {rows.map((item) => (
+                <WishCard key={item.appId} item={item} rank={sort === "rank" && !item.comingSoon ? item.priority : null} />
+              ))}
+            </ul>
+            {sort === "value" && (
+              <p className="text-[13px] text-dim">Cost per hour is today&apos;s Steam price over the HowLongToBeat main story. Games without either sit at the end.</p>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

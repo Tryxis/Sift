@@ -240,6 +240,13 @@ export function useGameFilters(games) {
     setPage(1);
   }, []);
 
+  /** Show exactly one status (the side rail's status list); null shows every status. */
+  const showOnlyStatus = useCallback((value) => {
+    setSelectedStatuses(value ? [value] : []);
+    setExcludedStatuses([]);
+    setPage(1);
+  }, []);
+
   // Filters that narrow the scope (everything except status and sort).
   const scopeFilterCount =
     Object.values(activeFilters).filter(hasBound).length +
@@ -262,6 +269,7 @@ export function useGameFilters(games) {
     cycleStatus,
     toggleStatus,
     clearStatuses,
+    showOnlyStatus,
     sortColumn,
     sortDirection,
     setSort: (column, direction) => {

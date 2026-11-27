@@ -6,13 +6,13 @@ export const FILTER_DEFINITIONS = [
   {
     id: "hours",
     label: "Hours played",
-    unit: "hrs",
+    unit: "h",
     read: (g) => g.playtimeForeverMinutes / 60,
   },
   {
     id: "recentHours",
     label: "Hours, last 2 weeks",
-    unit: "hrs",
+    unit: "h",
     read: (g) => (g.playtimeTwoWeeksMinutes ?? 0) / 60,
   },
   {
@@ -24,7 +24,7 @@ export const FILTER_DEFINITIONS = [
   {
     id: "timeToBeat",
     label: "Time to beat",
-    unit: "hrs",
+    unit: "h",
     read: (g) => (g.timeToBeatMainMinutes == null ? null : g.timeToBeatMainMinutes / 60),
   },
   {
@@ -60,7 +60,7 @@ export const FILTER_DEFINITIONS = [
   {
     id: "finishedHours",
     label: "Finished hours",
-    unit: "hrs",
+    unit: "h",
     read: (g) => g.finishedHours,
   },
 ];

@@ -1,39 +1,31 @@
-import { Info, LogIn } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { USING_MOCK_API } from "@/lib/api";
 
-/** Tells guests what they're looking at: the demo (sample data) or someone's real library, read-only. */
+/**
+ * One quiet line telling guests what they're looking at: the demo (sample data) or someone's real
+ * library, read-only. Builds without a server (dev:mock, the preview file) have nothing to sign in to.
+ */
 export function GuestNotice({ isDemo, onSignIn }) {
-  // Builds without a server (dev:mock, the preview file) have no real profiles to look up or sign in to.
   const canUseRealProfiles = !USING_MOCK_API;
 
   return (
-    <aside
-      aria-label="Guest mode"
-      className="relative z-10 mb-4 flex flex-wrap items-start gap-3 rounded-card border border-status-playing/40 bg-status-playing/[0.07] px-4 py-3 text-sm"
-    >
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-status-playing" aria-hidden="true" />
-      <p className="min-w-0 flex-1 leading-relaxed">
+    <aside aria-label="Guest mode" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-sm text-muted-foreground lg:px-10">
+      <p className="min-w-0 flex-1 py-1">
         {isDemo ? (
           <>
-            <strong className="font-medium">This is a demo library with sample data.</strong> Try anything: changes stay
-            in this tab and reset when you leave.{" "}
-            {canUseRealProfiles
-              ? "To see a real library, look up any Steam profile above (a profile link, custom URL name or SteamID64). It opens read-only."
-              : "Profiles you look up here are made-up samples, shown read-only."}
+            <strong className="font-medium text-foreground">Guest demo.</strong> Sample data: changes stay in this tab.
+            {canUseRealProfiles ? " Look up any Steam profile to see a real library, read-only." : " Profiles you look up are made-up samples."}
           </>
         ) : (
           <>
-            <strong className="font-medium">You&apos;re viewing this library as a guest, read-only.</strong>{" "}
-            {canUseRealProfiles ? "Sign in with Steam to organise your own." : "It's a made-up sample profile."}
+            <strong className="font-medium text-foreground">Viewing as a guest.</strong>{" "}
+            {canUseRealProfiles ? "This library is read-only." : "A made-up sample profile, read-only."}
           </>
         )}
       </p>
       {canUseRealProfiles && (
-        <Button variant="outline" size="sm" onClick={onSignIn} className="shrink-0">
-          <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+        <button type="button" onClick={onSignIn} className="inline-flex min-h-11 items-center whitespace-nowrap text-foreground underline underline-offset-4 sm:min-h-0">
           Sign in with Steam
-        </Button>
+        </button>
       )}
     </aside>
   );

@@ -23,3 +23,5 @@ secrets.json
 # macOS
 .DS_Store
 .neon
+
+.fake

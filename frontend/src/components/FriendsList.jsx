@@ -50,7 +50,7 @@ export function FavouriteButton({ ownerSteamId, profile, onStarred, size = "icon
       aria-label={favourite ? `Remove ${name} from favourites` : `Add ${name} to favourites`}
       title={favourite ? "Favourite: their public notes show on your games" : "Favourite to see their public notes on your games"}
     >
-      <Star className={cn("h-4 w-4", favourite && "fill-status-problem text-status-problem")} aria-hidden="true" />
+      <Star className={cn("h-4 w-4", favourite && "fill-accent text-accent")} aria-hidden="true" />
       {size !== "icon" && (favourite ? "Favourite" : "Add to favourites")}
     </Button>
   );
@@ -99,7 +99,7 @@ function ProfileRow({ ownerSteamId, profile, detail, isActive, isEditing, onEdit
   };
 
   return (
-    <li className={cn("flex items-center gap-3 py-2", isActive && "-mx-2 rounded-well bg-muted/60 px-2")}>
+    <li className={cn("flex items-center gap-3 py-2", isActive && "-mx-2 rounded-well bg-card-2 px-2")}>
       <ProfileAvatar src={profile.avatarUrl ?? favourite?.avatarUrl} />
       {isEditing ? (
         <AliasEditor profile={profile} favourite={favourite} onSave={saveAlias} onCancel={() => onEdit(null)} />
@@ -142,7 +142,7 @@ function ProfileRow({ ownerSteamId, profile, detail, isActive, isEditing, onEdit
 function Group({ title, detail, children }) {
   return (
     <section className="min-w-0">
-      <h3 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <h3 className="text-[15px] font-medium">{title}</h3>
       {detail && <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>}
       <ul className="mt-1 divide-y divide-border">{children}</ul>
     </section>

@@ -52,7 +52,7 @@ export function TimeSeriesChart({ data, kind = "bar", format = compact, colorVar
     <figure className="space-y-2">
       <div className="grid grid-cols-[2.5rem_1fr] gap-2">
         {/* Y axis ticks */}
-        <div className="relative text-right text-[11px] tabular-nums text-muted-foreground" style={{ height }} aria-hidden="true">
+        <div className="relative text-right text-[13px] tabular-nums text-muted-foreground" style={{ height }} aria-hidden="true">
           {ticks.map((tick, index) => (
             <span key={index} className="absolute right-0 -translate-y-1/2" style={{ top: `${(index / 2) * 100}%` }}>
               {compact(tick)}
@@ -116,7 +116,7 @@ export function TimeSeriesChart({ data, kind = "bar", format = compact, colorVar
       </div>
 
       {/* X axis: a label every few points so they never collide. */}
-      <div className="ml-[3rem] flex gap-[2px] text-[11px] text-muted-foreground" aria-hidden="true">
+      <div className="ml-[3rem] flex gap-[2px] text-[13px] text-muted-foreground" aria-hidden="true">
         {data.map((point, index) => (
           <span key={point.key} className="flex-1 truncate text-center">
             {index % labelEvery === 0 || index === data.length - 1 ? point.label : ""}

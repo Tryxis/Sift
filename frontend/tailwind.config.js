@@ -30,6 +30,14 @@ export default {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
         },
+        accent: {
+          DEFAULT: "hsl(var(--accent))",
+          hover: "hsl(var(--accent-hover))",
+          foreground: "hsl(var(--accent-foreground))",
+        },
+        rail: "hsl(var(--rail))",
+        "card-2": "hsl(var(--card-2))",
+        dim: "hsl(var(--dim))",
         status: {
           backlog: "hsl(var(--status-backlog))",
           playing: "hsl(var(--status-playing))",
@@ -41,13 +49,21 @@ export default {
         },
       },
       fontFamily: {
-        display: ['"Space Grotesk"', "ui-sans-serif", "system-ui", "sans-serif"],
-        sans: ['"Manrope"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Mona Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ['"Mona Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ['"Geist Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+      },
+      // Nothing on the page is set under 13px: the smallest size is labels, counts and meta.
+      fontSize: {
+        xs: ["13px", { lineHeight: "18px" }],
+      },
+      transitionTimingFunction: {
+        out: "cubic-bezier(.2, .7, .2, 1)",
       },
       borderRadius: {
-        card: "16px",
+        card: "18px",
         menu: "12px",
-        well: "8px",
+        well: "10px",
       },
     },
   },
