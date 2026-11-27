@@ -18,8 +18,7 @@ export function GameCard({ game, onUpdateGame, isNew = false, queuePosition = nu
   const { handleStatusChange, statusChangePrompt } = useGameStatusChange(game, onUpdateGame);
   const status = getStatusMeta(game.status);
   const progress = progressPercent(game);
-  const hours = game.playtimeForeverMinutes ? `${minutesToHours(game.playtimeForeverMinutes)}h played` : "Never launched";
-  const shortHours = game.playtimeForeverMinutes ? `${minutesToHours(game.playtimeForeverMinutes)}h` : "Unplayed";
+  const hours = `${minutesToHours(game.playtimeForeverMinutes ?? 0)}h`;
   const review = game.reviewScore == null ? null : Math.round(game.reviewScore);
 
   return (
@@ -58,8 +57,8 @@ export function GameCard({ game, onUpdateGame, isNew = false, queuePosition = nu
       <h3 className="mt-3 truncate text-[15px] font-medium leading-tight tracking-[-0.01em]" title={game.name}>
         {game.name}
       </h3>
-      <div className="mt-0.5 flex min-w-0 items-center gap-2.5 font-mono text-[13px] text-muted-foreground">
-        <span className="truncate tabular-nums"><span className="sm:hidden">{shortHours}</span><span className="hidden sm:inline">{hours}</span></span>
+      <div className="mt-0.5 flex min-w-0 items-center gap-2.5 font-sans text-[13px] tabular-nums text-muted-foreground">
+        <span className="truncate">{hours}</span>
         {review != null && (
           <span
             className="flex shrink-0 items-center gap-1 tabular-nums"
