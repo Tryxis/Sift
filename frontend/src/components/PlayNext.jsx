@@ -269,14 +269,14 @@ export function PlayNext({ games, allGames }) {
                 {rest.map(({ game, score }, index) => {
                   const hours = mainHours(game);
                   return (
-                    <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[28px_40px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 sm:grid-cols-[32px_40px_minmax(0,1fr)_140px_auto] sm:gap-4 sm:px-5">
+                    <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[20px_40px_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-2.5 sm:grid-cols-[32px_40px_minmax(0,1fr)_140px_auto] sm:gap-4 sm:px-5">
                       <span className="font-mono text-[13px] tabular-nums text-dim">{index + 2}</span>
                       <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => openDetails(game.appId)} className="block w-10">
                         <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="w-10 rounded" />
                       </button>
                       <button type="button" onClick={() => openDetails(game.appId)} className="min-w-0 text-left">
-                        <span className="block truncate text-[15px] hover:underline">{game.name}</span>
-                        <span className="mt-0.5 flex gap-3 font-mono text-[13px] tabular-nums text-muted-foreground">
+                        <span className="line-clamp-2 break-words text-[15px] hover:underline sm:line-clamp-1">{game.name}</span>
+                        <span className="mt-0.5 flex gap-3 whitespace-nowrap font-mono text-[13px] tabular-nums text-muted-foreground">
                           <span className="flex items-center gap-1"><ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">Reviews </span>{Math.round(game.reviewScore)}%</span>
                           <span>{hours == null ? "No estimate" : `${hours}h`}</span>
                         </span>

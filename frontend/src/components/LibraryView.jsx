@@ -5,6 +5,7 @@ import { inversePatch } from "@/hooks/useLibrary";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useSavedViews } from "@/hooks/useSavedViews";
 import { Button } from "@/components/ui/button";
+import { LayoutToggle } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
 import { queueOf } from "@/lib/queue";
 import { readPageFromUrl, readViewFromUrl, writePageToUrl, writeViewToUrl } from "@/lib/viewUrl";
@@ -63,26 +64,6 @@ function readPresentation() {
   }
 }
 
-function PresentationToggle({ value, onChange }) {
-  return (
-    <div className="flex rounded-well border border-border-strong p-[3px]" role="group" aria-label="Layout">
-      {PRESENTATIONS.map(([id, label, Icon, key]) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={value === id}
-          aria-label={label}
-          onClick={() => onChange(id)}
-          title={`${label} (${key})`}
-          className={`flex h-[30px] w-[34px] items-center justify-center rounded-[7px] transition-colors ${value === id ? "bg-card-2 text-foreground" : "text-dim hover:text-foreground"}`}
-        >
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function SearchField({ value, onChange }) {
   return (
     <div className="relative min-w-0 flex-1 basis-full sm:basis-60 lg:max-w-[360px]">
@@ -99,7 +80,7 @@ function SearchField({ value, onChange }) {
           else event.currentTarget.blur();
         }}
         placeholder="Search games"
-        className="h-11 w-full rounded-well border border-border bg-card py-2 pl-9 pr-10 text-base text-foreground placeholder:text-dim focus-visible:border-dim sm:h-10 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="h-11 w-full rounded-well border border-border bg-card py-2 pl-9 pr-10 text-base text-foreground placeholder:text-dim focus-visible:border-dim fine:h-10 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
@@ -522,7 +503,7 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
                     <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
                       <SortMenu sortColumn={filters.sortColumn} sortDirection={filters.sortDirection} onSortChange={filters.setSort} />
                       <div className="ml-auto hidden sm:block">
-                        <PresentationToggle value={presentation} onChange={setPresentation} />
+                        <LayoutToggle options={PRESENTATIONS} value={presentation} onChange={setPresentation} />
                       </div>
                     </div>
                   )}

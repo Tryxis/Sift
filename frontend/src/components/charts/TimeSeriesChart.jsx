@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 // Single-series monthly charts. One series means no legend box: the section title names it.
@@ -11,6 +11,23 @@ function niceMax(value) {
   const magnitude = 10 ** Math.floor(Math.log10(value));
   const step = [1, 2, 2.5, 5, 10].find((multiple) => multiple * magnitude >= value);
   return step * magnitude;
+}
+
+/** Roughly how wide a 13px axis label is, plus room either side, so labels never touch. */
+const labelWidth = (text) => text.length * 7.5 + 10;
+
+/** The plot's width, kept current as the layout changes. */
+function useWidth() {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
 }
 
 const compact = (value) => (value >= 1000 ? `${Math.round(value / 100) / 10}K` : `${Math.round(value * 10) / 10}`);
@@ -37,14 +54,21 @@ function Tooltip({ point, index, count, format }) {
 export function TimeSeriesChart({ data, kind = "bar", format = compact, colorVar = "--status-playing", height = 160, label, minValue = 0 }) {
   const [active, setActive] = useState(null);
   const tableId = useId();
+  const [plotRef, plotWidth] = useWidth();
   if (!data.length) return null;
 
   const values = data.map((point) => point.value);
   const top = niceMax(Math.max(...values));
   const bottom = kind === "line" ? Math.min(minValue, ...values) : 0;
   const range = top - bottom || 1;
-  const ticks = [top, bottom + range / 2, bottom];
-  const labelEvery = Math.ceil(data.length / 8);
+  // Counts of whole things (games) get no half-way tick: "0.5 games" means nothing.
+  const wholeNumbers = values.every(Number.isInteger);
+  const ticks = [top, bottom + range / 2, bottom].filter((tick) => !wholeNumbers || Number.isInteger(tick));
+  // Label every nth point, counting back from the latest month, so each label has room for its full text.
+  const slot = plotWidth ? plotWidth / data.length : 40;
+  const shownAt = (step) => data.filter((_, index) => (data.length - 1 - index) % step === 0);
+  let labelEvery = 1;
+  while (labelEvery < data.length && shownAt(labelEvery).some((point) => labelWidth(point.label ?? "") > labelEvery * slot)) labelEvery += 1;
   const color = `hsl(var(${colorVar}))`;
   const y = (value) => ((top - value) / range) * 100;
 
@@ -54,16 +78,16 @@ export function TimeSeriesChart({ data, kind = "bar", format = compact, colorVar
         {/* Y axis ticks */}
         <div className="relative text-right text-[13px] tabular-nums text-muted-foreground" style={{ height }} aria-hidden="true">
           {ticks.map((tick, index) => (
-            <span key={index} className="absolute right-0 -translate-y-1/2" style={{ top: `${(index / 2) * 100}%` }}>
+            <span key={index} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(tick)}%` }}>
               {compact(tick)}
             </span>
           ))}
         </div>
 
-        <div className="relative" style={{ height }} onMouseLeave={() => setActive(null)}>
+        <div ref={plotRef} className="relative" style={{ height }} onMouseLeave={() => setActive(null)}>
           {/* Hairline gridlines */}
-          {ticks.map((_, index) => (
-            <div key={index} className="absolute inset-x-0 border-t border-border" style={{ top: `${(index / 2) * 100}%` }} aria-hidden="true" />
+          {ticks.map((tick, index) => (
+            <div key={index} className="absolute inset-x-0 border-t border-border" style={{ top: `${y(tick)}%` }} aria-hidden="true" />
           ))}
 
           {kind === "line" && (
@@ -115,13 +139,19 @@ export function TimeSeriesChart({ data, kind = "bar", format = compact, colorVar
         </div>
       </div>
 
-      {/* X axis: a label every few points so they never collide. */}
-      <div className="ml-[3rem] flex gap-[2px] text-[13px] text-muted-foreground" aria-hidden="true">
-        {data.map((point, index) => (
-          <span key={point.key} className="flex-1 truncate text-center">
-            {index % labelEvery === 0 || index === data.length - 1 ? point.label : ""}
-          </span>
-        ))}
+      {/* X axis: a label every few points, spaced from the measured width so none is cut short. */}
+      <div className="relative ml-[3rem] h-5 text-[13px] text-muted-foreground" aria-hidden="true">
+        {data.map((point, index) =>
+          (data.length - 1 - index) % labelEvery === 0 ? (
+            <span
+              key={point.key}
+              className="absolute top-0 -translate-x-1/2 whitespace-nowrap"
+              style={{ left: `${((index + 0.5) / data.length) * 100}%` }}
+            >
+              {point.label}
+            </span>
+          ) : null
+        )}
       </div>
 
       <table id={tableId} className="sr-only">

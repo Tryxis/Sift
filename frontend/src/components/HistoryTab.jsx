@@ -1,18 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Copy, RefreshCw, ThumbsUp } from "lucide-react";
+import { ArrowRight, Clock, Copy, LayoutGrid, RefreshCw, Rows3, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CoverThumb, EmptyState, Meter, PageSection, Panel, Segmented } from "@/components/ui/page";
+import { CoverThumb, EmptyState, LayoutToggle, Meter, PageSection, Panel, Segmented } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { formatDate, formatHours, minutesToHours } from "@/lib/format";
 import { STATUS_META } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { TimeSeriesChart } from "./charts/TimeSeriesChart";
+import { GameCover } from "./GameCover";
 import { useGameActions } from "./GameActions";
 
 const MONTHS = 24;
 const TIMELINE_PAGE = 24;
 const SHELF_SHOWN = 6;
+const SHELF_LAYOUTS = [
+  ["cards", "Cards", LayoutGrid],
+  ["list", "List", Rows3],
+];
+const SHELF_LAYOUT_KEY = "sift:shelf-layout";
+
+function readShelfLayout() {
+  try {
+    return localStorage.getItem(SHELF_LAYOUT_KEY) === "list" ? "list" : "cards";
+  } catch {
+    return "cards";
+  }
+}
 
 /** Statuses that mean a decision was made about a game: it's been sifted out of the backlog. */
 const SIFTED_STATUSES = ["Completed", "CompletedBefore", "Abandoned", "Problem", "NotApplicable"];
@@ -66,7 +80,7 @@ function Tile({ title, value, detail, onClick, isSelected, className }) {
       {detail && <span className="mt-2 line-clamp-2 block text-[13px] text-muted-foreground">{detail}</span>}
     </>
   );
-  const classes = cn("block min-w-0 bg-card p-4 text-left sm:p-5", className);
+  const classes = cn("flex min-w-0 flex-col items-stretch justify-start bg-card p-4 text-left sm:p-5", className);
   if (!onClick) return <div className={classes}>{body}</div>;
   return (
     <button
@@ -84,7 +98,7 @@ function Tile({ title, value, detail, onClick, isSelected, className }) {
 function GameButton({ appId, name, className }) {
   const { openDetails } = useGameActions();
   return (
-    <button type="button" onClick={() => openDetails(appId)} className={cn("-my-2.5 min-w-0 truncate py-2.5 text-left hover:underline sm:my-0 sm:py-0", className)}>
+    <button type="button" onClick={() => openDetails(appId)} className={cn("-my-2.5 min-w-0 truncate py-2.5 text-left hover:underline fine:my-0 fine:py-0", className)}>
       {name}
     </button>
   );
@@ -133,8 +147,55 @@ function ShelfCard({ event, game, hours, showStatus }) {
   );
 }
 
+function ShelfRow({ event, game, hours }) {
+  const { openDetails } = useGameActions();
+  const label = STATUS_META[event.toStatus]?.label ?? event.toStatus;
+  return (
+    <li data-app-id={event.appId}>
+      <button
+        type="button"
+        onClick={() => openDetails(event.appId)}
+        className="group flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-card-2 sm:gap-4 sm:px-4"
+        aria-label={`${event.name}, ${label} on ${formatDate(event.changedUtc)}. Open details`}
+      >
+        <span className="w-20 shrink-0 overflow-hidden rounded-md sm:w-28">
+          <GameCover appId={event.appId} name={event.name} src={game?.headerImageUrl} className="rounded-none border-0" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium group-hover:underline">{event.name}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1 tabular-nums">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              {hours > 0 ? formatHours(Math.round(hours * 60)) : "No hours"}
+            </span>
+            {game?.reviewScore != null && (
+              <span className="flex items-center gap-1 tabular-nums" title="Steam review score">
+                <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+                {Math.round(game.reviewScore)}%
+              </span>
+            )}
+            <span className="tabular-nums">{new Date(event.changedUtc).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+          </span>
+        </span>
+        <span className="shrink-0 text-xs">
+          <StatusTag status={event.toStatus} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
 function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
   const [showAll, setShowAll] = useState(false);
+  const [layout, setLayoutState] = useState(readShelfLayout);
+  const setLayout = (value) => {
+    setLayoutState(value);
+    try {
+      localStorage.setItem(SHELF_LAYOUT_KEY, value);
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+  };
   const counts = useMemo(() => {
     const byStatus = new Map(SIFTED_STATUSES.map((status) => [status, 0]));
     sifted.forEach(({ event }) => byStatus.set(event.toStatus, byStatus.get(event.toStatus) + 1));
@@ -150,10 +211,13 @@ function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
   const chips = [["All", "All", sifted.length], ...SIFTED_STATUSES.map((status) => [status, STATUS_META[status].label, counts.get(status)])];
 
   return (
-    <Panel className="p-4 sm:p-5 lg:col-span-2">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <Panel className="p-4 sm:p-5 xl:col-span-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="text-[15px] font-medium">Sifted in {year}</h3>
-        {sorted.length > 0 && <span className="text-[13px] text-dim">Newest first</span>}
+        <div className="flex items-center gap-3">
+          {sorted.length > 0 && <span className="text-[13px] text-dim">Newest first</span>}
+          <LayoutToggle options={SHELF_LAYOUTS} value={layout} onChange={setLayout} />
+        </div>
       </div>
       <div className="mb-5 flex flex-wrap gap-1.5" role="group" aria-label="Show games by status">
         {chips.map(([id, label, count]) => (
@@ -167,7 +231,7 @@ function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
               setShowAll(false);
             }}
             className={cn(
-              "flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors disabled:opacity-40 sm:h-8",
+              "flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors disabled:opacity-40 fine:h-8",
               group === id ? "border-foreground bg-foreground/[0.06] text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground"
             )}
           >
@@ -179,11 +243,19 @@ function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
       </div>
       {sorted.length ? (
         <>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4">
-            {shown.map((item) => (
-              <ShelfCard key={item.event.appId} event={item.event} game={item.game} hours={gameHours(item)} showStatus={group === "All"} />
-            ))}
-          </ul>
+          {layout === "list" ? (
+            <ul className="divide-y divide-border overflow-hidden rounded-card border border-border">
+              {shown.map((item) => (
+                <ShelfRow key={item.event.appId} event={item.event} game={item.game} hours={gameHours(item)} />
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4">
+              {shown.map((item) => (
+                <ShelfCard key={item.event.appId} event={item.event} game={item.game} hours={gameHours(item)} showStatus={group === "All"} />
+              ))}
+            </ul>
+          )}
           {sorted.length > SHELF_SHOWN && (
             <Button variant="outline" size="sm" className="mt-5" onClick={() => setShowAll((value) => !value)}>
               {showAll ? "Show fewer" : `Show all ${sorted.length}`}
@@ -209,9 +281,9 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
     const countOf = (...statuses) => sifted.filter(({ event }) => statuses.includes(event.toStatus)).length;
     const finished = sifted.filter(({ event }) => event.toStatus === "Completed");
     const abandoned = sifted.filter(({ event }) => event.toStatus === "Abandoned");
-    // "5 finished · 2 abandoned · 2 problem", matching the Finished and Abandoned tiles.
+    // "5 completed · 2 abandoned · 2 problem", matching the Completed and Abandoned tiles.
     const breakdown = [
-      [finished.length, "finished"],
+      [finished.length, "completed"],
       [countOf("CompletedBefore"), "completed before"],
       [abandoned.length, "abandoned"],
       [countOf("Problem"), "problem"],
@@ -236,9 +308,9 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
     const lines = [
       `My ${year} in games (Sift)`,
       `Sifted: ${review.sifted.length}${review.breakdown ? ` (${review.breakdown})` : ""}`,
-      `Finished: ${review.finished.length}${review.finished.length ? ` (${review.finished.map(({ event }) => event.name).join(", ")})` : ""}`,
+      `Completed: ${review.finished.length}${review.finished.length ? ` (${review.finished.map(({ event }) => event.name).join(", ")})` : ""}`,
       `Abandoned: ${review.abandoned.length}`,
-      review.finished.length > 0 && `Hours to finish them: ${Math.round(review.finishedTotal).toLocaleString()}`,
+      review.finished.length > 0 && `Hours to complete them: ${Math.round(review.finishedTotal).toLocaleString()}`,
       `Hours played: ${Math.round(review.minutes / 60).toLocaleString()}`,
       review.mostPlayed[0] && `Most played: ${review.mostPlayed[0].name} (${formatHours(review.mostPlayed[0].minutes)})`,
       review.bestRated && `Best-rated finish: ${review.bestRated.event.name}`,
@@ -267,7 +339,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
           ) : years.length > 4 ? (
             <>
               <label className="sr-only" htmlFor="review-year">Year</label>
-              <select id="review-year" value={year} onChange={(event) => onYearChange(Number(event.target.value))} className="h-11 rounded-well border border-border-strong bg-card px-3 text-sm sm:h-9">
+              <select id="review-year" value={year} onChange={(event) => onYearChange(Number(event.target.value))} className="h-11 rounded-well border border-border-strong bg-card px-3 text-sm fine:h-9">
                 {years.map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
             </>
@@ -283,39 +355,38 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
         <Tile
           title="Sifted"
           value={review.sifted.length}
-          detail={review.breakdown || `No decisions made in ${year} yet`}
+          detail={review.sifted.length ? null : `No decisions made in ${year} yet`}
           onClick={() => setGroup("All")}
           isSelected={group === "All"}
           className="col-span-2 md:col-span-1"
         />
         <Tile
-          title="Finished"
+          title="Completed"
           value={review.finished.length}
-          detail={review.finished.length ? `${Math.round(review.finishedTotal).toLocaleString()}h to finish them` : null}
+          detail={review.finished.length ? `${Math.round(review.finishedTotal).toLocaleString()}h to complete them` : null}
           onClick={() => setGroup("Completed")}
           isSelected={group === "Completed"}
         />
         <Tile
           title="Abandoned"
           value={review.abandoned.length}
-          detail={review.longestAbandon ? `Most sunk: ${review.longestAbandon.event.name}` : null}
+          detail={review.longestAbandon ? `Most sunk: ${review.longestAbandon.event.name}${review.finishedHours(review.longestAbandon) > 0 ? ` (${formatHours(Math.round(review.finishedHours(review.longestAbandon) * 60))})` : ""}` : null}
           onClick={() => setGroup("Abandoned")}
           isSelected={group === "Abandoned"}
         />
         <Tile
           title="Hours played"
           value={Math.round(review.minutes / 60).toLocaleString()}
-          detail={review.mostPlayed[0] ? `Top: ${review.mostPlayed[0].name}` : "Counted from playtime gained between syncs"}
+          detail={review.mostPlayed[0] ? `Top: ${review.mostPlayed[0].name} (${formatHours(review.mostPlayed[0].minutes)})` : "Counted from playtime gained between syncs"}
         />
         <Tile
           title="Best-rated finish"
           value={review.bestRated ? `${Math.round(review.bestRated.game.reviewScore)}%` : "None yet"}
           detail={review.bestRated?.event.name}
-          className="col-span-2 md:col-span-1"
         />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <SiftedShelf year={year} sifted={review.sifted} group={group} onGroupChange={setGroup} gameHours={review.finishedHours} />
         <Panel className="p-4 sm:p-5">
           <h3 className="mb-4 text-[15px] font-medium">Most played in {year}</h3>
@@ -406,7 +477,7 @@ function Trends({ events, monthly, games }) {
 
   return (
     <PageSection id="trends" title="Trends" description="The last 12 months.">
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel className="p-4 sm:p-5">
           <h3 className="mb-4 text-[15px] font-medium">Hours played per month</h3>
           {trends.hours.length ? (
@@ -416,8 +487,8 @@ function Trends({ events, monthly, games }) {
           )}
         </Panel>
         <Panel className="p-4 sm:p-5">
-          <h3 className="mb-4 text-[15px] font-medium">Games finished per month</h3>
-          <TimeSeriesChart data={trends.finished} label="Games finished per month" format={(value) => `${value} ${value === 1 ? "game" : "games"}`} colorVar="--status-completed" />
+          <h3 className="mb-4 text-[15px] font-medium">Games completed per month</h3>
+          <TimeSeriesChart data={trends.finished} label="Games completed per month" format={(value) => `${value} ${value === 1 ? "game" : "games"}`} colorVar="--status-completed" />
         </Panel>
         <Panel className="p-4 sm:p-5">
           <h3 className="mb-4 text-[15px] font-medium">Backlog size</h3>

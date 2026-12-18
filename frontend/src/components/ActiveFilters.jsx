@@ -50,7 +50,7 @@ export function ActiveFilters({ filters, onClearAll }) {
             type="button"
             onClick={chip.remove}
             aria-label={`Remove the ${chip.label.toLowerCase()} filter`}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-dim hover:bg-foreground/10 hover:text-foreground sm:h-6 sm:w-6"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-dim hover:bg-foreground/10 hover:text-foreground fine:h-6 fine:w-6"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

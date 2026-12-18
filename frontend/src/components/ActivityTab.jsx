@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { CoverThumb, EmptyState, Meter, PageSection, Panel, StatStrip, StatTile } from "@/components/ui/page";
-import { formatHours, formatRelativeTime, minutesToHours } from "@/lib/format";
+import { compactAgo, formatHours, formatRelativeTime, minutesToHours } from "@/lib/format";
 import { daysSince, progressPercent } from "@/lib/gameMath";
 import { getStatusMeta } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -77,11 +77,16 @@ export function ActivityTab({ games }) {
       <StatStrip className="lg:grid-cols-4">
         <StatTile label="Last two weeks" value={minutesToHours(activity.recentMinutes)} unit="h" detail={`Across ${activity.recent.length} ${activity.recent.length === 1 ? "game" : "games"}`} />
         <StatTile label="Played in 30 days" value={activity.playedThisMonth} detail="Games launched" />
-        <StatTile label="Last session" value={activity.lastPlayed ? formatRelativeTime(activity.lastPlayed.lastPlayedUtc) : "Never"} detail={activity.lastPlayed?.name} />
+        <StatTile
+          label="Last session"
+          value={activity.lastPlayed ? compactAgo(activity.lastPlayed.lastPlayedUtc)[0] : "Never"}
+          unit={activity.lastPlayed ? compactAgo(activity.lastPlayed.lastPlayedUtc)[1] : undefined}
+          detail={activity.lastPlayed?.name}
+        />
         <StatTile label="Stalled" value={activity.stalled.length} detail={`Playing, idle ${STALLED_AFTER_DAYS}+ days`} tone={activity.stalled.length ? "bg-status-problem" : undefined} />
       </StatStrip>
 
-      <div className="grid gap-14 lg:grid-cols-2 lg:gap-8">
+      <div className="grid grid-cols-1 gap-14 xl:grid-cols-2 xl:gap-8">
         <PageSection id="two-weeks" title="Last two weeks" description="Hours per game over the past 14 days, from Steam.">
           {activity.recent.length ? (
             <Panel as="ol" className="space-y-4 p-4 sm:p-5">
@@ -132,7 +137,7 @@ export function ActivityTab({ games }) {
             {activity.stalled.map((game) => {
               const progress = progressPercent(game);
               return (
-                <li key={game.appId} data-app-id={game.appId} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-center sm:gap-6 sm:px-5">
+                <li key={game.appId} data-app-id={game.appId} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_120px_auto] sm:items-center xl:grid-cols-[minmax(0,1fr)_180px_auto] sm:gap-6 sm:px-5">
                   <GameLine game={game} detail={game.lastPlayedUtc ? `Last played ${formatRelativeTime(game.lastPlayedUtc)}` : "Never launched"} />
                   <span className="grid gap-1.5">
                     <span className="flex justify-between font-mono text-[13px] tabular-nums text-muted-foreground">

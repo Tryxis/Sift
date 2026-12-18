@@ -72,12 +72,33 @@ export function Segmented({ options, value, onChange, label, className }) {
           aria-pressed={value === id}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors sm:h-8",
+            "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors fine:h-8",
             value === id ? "bg-card-2 text-foreground shadow-[inset_0_0_0_1px_hsl(var(--border-strong))]" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {text}
           {hint && <span className={cn("text-[13px]", value === id ? "text-muted-foreground" : "text-dim")}>{hint}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Icon buttons that switch how a set of games is laid out: options are [id, label, Icon, shortcut key?]. */
+export function LayoutToggle({ options, value, onChange, className }) {
+  return (
+    <div className={cn("flex rounded-well border border-border-strong p-[3px]", className)} role="group" aria-label="Layout">
+      {options.map(([id, label, Icon, key]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          aria-label={label}
+          onClick={() => onChange(id)}
+          title={key ? `${label} (${key})` : label}
+          className={cn("flex h-11 w-11 items-center justify-center rounded-[7px] transition-colors fine:h-[30px] fine:w-[34px]", value === id ? "bg-card-2 text-foreground" : "text-dim hover:text-foreground")}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </button>
       ))}
     </div>

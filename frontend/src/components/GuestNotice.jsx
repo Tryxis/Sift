@@ -23,7 +23,7 @@ export function GuestNotice({ isDemo, onSignIn }) {
         )}
       </p>
       {canUseRealProfiles && (
-        <button type="button" onClick={onSignIn} className="inline-flex min-h-11 items-center whitespace-nowrap text-foreground underline underline-offset-4 sm:min-h-0">
+        <button type="button" onClick={onSignIn} className="inline-flex min-h-11 items-center whitespace-nowrap text-foreground underline underline-offset-4 fine:min-h-0">
           Sign in with Steam
         </button>
       )}

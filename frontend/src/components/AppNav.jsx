@@ -52,7 +52,7 @@ function RailLink({ current, onClick, children, count, className }) {
       onClick={onClick}
       aria-current={current ? "page" : undefined}
       className={cn(
-        "flex h-9 w-full items-center gap-3 rounded-[9px] px-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
+        "flex h-11 w-full items-center gap-3 rounded-[9px] fine:h-9 px-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
         current && "relative font-medium text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-accent [&_svg]:text-accent",
         className
       )}
@@ -106,7 +106,7 @@ export function AppRail({
       <button
         type="button"
         onClick={() => setLookupOpen(true)}
-        className="flex h-10 items-center gap-2.5 rounded-well border border-border bg-background px-3 text-left text-sm text-dim transition-colors hover:border-border-strong hover:text-muted-foreground"
+        className="flex h-11 shrink-0 items-center gap-2.5 rounded-well border border-border bg-background px-3 fine:h-10 text-left text-sm text-dim transition-colors hover:border-border-strong hover:text-muted-foreground"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
         Look up a Steam profile
@@ -157,7 +157,7 @@ export function AppRail({
         <button
           type="button"
           onClick={onShowShortcuts}
-          className="flex h-9 w-full items-center gap-3 rounded-[9px] px-2.5 text-sm text-dim transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
+          className="flex h-11 w-full items-center gap-3 rounded-[9px] fine:h-9 px-2.5 text-sm text-dim transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
         >
           <Keyboard className="h-[17px] w-[17px]" aria-hidden="true" />
           Keyboard shortcuts

@@ -244,7 +244,7 @@ export function CompareTab({ profile, games, onOpenProfile }) {
             />
           </PageSection>
 
-          <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
+          <div className="grid grid-cols-1 gap-12 xl:grid-cols-2 xl:gap-8">
             <PageSection id="common" title="Most played in common" description="Games you've both spent time in.">
               {comparison.mostPlayed.length ? (
                 <Panel className="p-4 sm:p-5">
@@ -256,7 +256,7 @@ export function CompareTab({ profile, games, onOpenProfile }) {
                     {comparison.mostPlayed.map(({ mine, theirs }) => (
                       <li key={mine.appId} data-app-id={mine.appId} className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3">
                         <CoverThumb appId={mine.appId} name={mine.name} headerImageUrl={mine.headerImageUrl} className="row-span-3 w-9 rounded" />
-                        <button type="button" onClick={() => openDetails(mine.appId)} className="-my-2.5 truncate py-2.5 text-left text-[15px] hover:underline sm:my-0 sm:py-0">{mine.name}</button>
+                        <button type="button" onClick={() => openDetails(mine.appId)} className="-my-2.5 truncate py-2.5 text-left text-[15px] hover:underline fine:my-0 fine:py-0">{mine.name}</button>
                         {[[mine.playtimeForeverMinutes, "bg-status-playing", "You"], [theirs.playtimeForeverMinutes, "bg-status-completed-before", themName]].map(([minutes, colour, who]) => (
                           <span key={who} className="mt-1.5 grid grid-cols-[minmax(0,1fr)_56px] items-center gap-2.5">
                             <span className="h-1.5 overflow-hidden rounded-full bg-border" role="img" aria-label={`${who}: ${minutesToHours(minutes)} hours`}>

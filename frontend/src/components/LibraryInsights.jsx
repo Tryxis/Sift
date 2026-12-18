@@ -147,7 +147,7 @@ export function LibraryInsights({ games }) {
   return (
     <div className="space-y-14">
       <PageSection id="pace" title="You against HowLongToBeat" description="Completed games: your Finished Hours (or Steam hours if none recorded) against the main-story estimate.">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <Panel className="flex flex-col p-5 sm:p-6">
             <p className="text-[13px] font-medium text-dim">Typical pace</p>
             <p className="mt-3 font-mono text-xl font-medium leading-none tracking-[-0.04em] lg:text-2xl">{formatRatio(pace)}</p>
@@ -170,7 +170,7 @@ export function LibraryInsights({ games }) {
               ))}
             </ol>
             {insights.paced.length > 6 && (
-              <button type="button" onClick={() => setShowAllPaced((value) => !value)} className="mt-4 inline-flex min-h-11 items-center text-[15px] text-muted-foreground underline underline-offset-4 hover:text-foreground sm:min-h-0">
+              <button type="button" onClick={() => setShowAllPaced((value) => !value)} className="mt-4 inline-flex min-h-11 items-center text-[15px] text-muted-foreground underline underline-offset-4 hover:text-foreground fine:min-h-0">
                 {showAllPaced ? "Show fewer" : `Show all ${insights.paced.length}`}
               </button>
             )}
@@ -181,7 +181,7 @@ export function LibraryInsights({ games }) {
         </div>
       </PageSection>
 
-      <div className="grid gap-14 lg:grid-cols-2 lg:gap-8">
+      <div className="grid grid-cols-1 gap-14 xl:grid-cols-2 xl:gap-8">
         <PageSection id="by-length" title="Finish rate by length" description="Of the games you've completed or abandoned, how many you finished, by main-story length.">
           <FinishRateChart rows={insights.byLength} />
         </PageSection>

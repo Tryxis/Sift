@@ -25,9 +25,9 @@ export function ProfileSearch({ onSubmit, isBusy, size = "default", className, p
         placeholder={placeholder ?? (large ? "Profile link, custom URL name, or SteamID64" : "Look up another profile")}
         autoComplete="off"
         spellCheck={false}
-        className={cn("min-w-0 flex-1", large ? "h-12 text-base" : "h-11 text-base sm:h-9 sm:text-sm")}
+        className={cn("min-w-0 flex-1", large ? "h-12 text-base" : "h-11 text-base fine:h-9 sm:text-sm")}
       />
-      <Button type="submit" disabled={isBusy || !value.trim()} size={large ? "default" : "sm"} className={large ? "h-12 px-6" : "h-11 sm:h-9"}>
+      <Button type="submit" disabled={isBusy || !value.trim()} size={large ? "default" : "sm"} className={large ? "h-12 px-6" : "h-11 fine:h-9"}>
         {isBusy ? "Looking up…" : buttonLabel}
       </Button>
     </form>

@@ -43,7 +43,7 @@ function StatusSplit({ summary }) {
           <span key={status} className={STATUS_META[status].dotClass} style={{ flex: count }} />
         ))}
       </div>
-      <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
         {shown.map(({ status, count }) => (
           <li key={status} className="min-w-0">
             <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
@@ -163,7 +163,7 @@ export function MetricsDashboard({ games, scopedGames, filteredGames }) {
         <StatusSplit summary={scoped} />
       </PageSection>
 
-      <div className="grid gap-14 lg:grid-cols-2 lg:gap-8">
+      <div className="grid grid-cols-1 gap-14 xl:grid-cols-2 xl:gap-8">
         <PageSection id="progress" title="Library against filtered" description="Whole-library totals beside the games your filters leave.">
           <Panel className="overflow-x-auto">
             <table className="w-full text-[15px]">
@@ -204,7 +204,7 @@ export function MetricsDashboard({ games, scopedGames, filteredGames }) {
               {metrics.dnf.breakdown.map((game) => (
                 <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
                   <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="row-span-2 w-8 rounded" />
-                  <button type="button" onClick={() => openDetails(game.appId)} className="-my-3 truncate py-3 text-left text-[15px] hover:underline sm:my-0 sm:py-0" title={game.name}>{game.name}</button>
+                  <button type="button" onClick={() => openDetails(game.appId)} className="-my-3 truncate py-3 text-left text-[15px] hover:underline fine:my-0 fine:py-0" title={game.name}>{game.name}</button>
                   <span className="font-mono text-[13px] tabular-nums text-muted-foreground">
                     {Math.round(game.percentThrough)}%<span className="ml-2 hidden sm:inline">{formatHours(Number(game.finishedHours))} of {formatHours(game.expected)}</span>
                   </span>

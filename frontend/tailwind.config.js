@@ -1,5 +1,6 @@
 import animate from "tailwindcss-animate";
 import containerQueries from "@tailwindcss/container-queries";
+import plugin from "tailwindcss/plugin";
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -67,5 +68,11 @@ export default {
       },
     },
   },
-  plugins: [animate, containerQueries],
+  plugins: [
+    animate,
+    containerQueries,
+    // fine: only with a mouse or trackpad. Controls keep 44px touch targets on phones and tablets
+    // and shrink to their compact desktop size only where the pointer is precise.
+    plugin(({ addVariant }) => addVariant("fine", "@media (pointer: fine)")),
+  ],
 };

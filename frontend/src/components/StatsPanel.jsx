@@ -65,7 +65,7 @@ export function StatsPanel({ games, libraryCount, inViewCount, selectedStatuses,
                   onClick={() => onToggleStatus(status)}
                   title={selected ? `Stop filtering by ${STATUS_META[status].label}` : `Show only ${STATUS_META[status].label}`}
                   className={cn(
-                    "inline-flex h-11 items-center gap-1.5 rounded-md px-1.5 sm:h-8 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    "inline-flex h-11 items-center gap-1.5 rounded-md px-1.5 fine:h-8 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                     selected && "bg-muted text-foreground",
                     hasSelection && !isHighlighted(status) && "opacity-60"
                   )}

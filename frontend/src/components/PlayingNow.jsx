@@ -28,7 +28,7 @@ export function PlayingNow({ games, onSeeAll }) {
         <h2 id="playing-now" className="text-xl font-medium tracking-[-0.02em] lg:text-2xl">Playing now</h2>
         <span className="font-mono text-[13px] tabular-nums text-dim">{playing.length}</span>
         {playing.length > SHOWN && (
-          <button type="button" onClick={onSeeAll} className="ml-auto inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground sm:min-h-0">
+          <button type="button" onClick={onSeeAll} className="ml-auto inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground fine:min-h-0">
             See all {playing.length}
           </button>
         )}

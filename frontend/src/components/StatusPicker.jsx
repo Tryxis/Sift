@@ -7,7 +7,7 @@ import { useGameActions } from "./GameActions";
 
 const TRIGGER_STYLES = {
   // Bare dot with a generous touch target (table rows).
-  dot: "group -m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full sm:m-0 sm:h-7 sm:w-7",
+  dot: "group -m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full fine:m-0 fine:h-7 fine:w-7",
   // Full-width field (back of a card).
   boxed: "group flex h-8 w-full min-w-0 items-center gap-1.5 rounded-well border border-border-strong bg-abyss px-2 text-xs",
   // Label beside the dot when the space allows (card fronts); see useLabelFits.

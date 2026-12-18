@@ -478,7 +478,7 @@ export function SignInScreen({ onSignIn, onContinueAsGuest }) {
         <div className="mx-auto max-w-[1280px]">
           <div className="flex flex-col gap-3 border-t border-border pt-6 text-[13px] text-dim sm:flex-row sm:items-center sm:justify-between">
             <p>&copy; 2026 Sift. Free, ad-free and not affiliated with Valve or Steam. Game art from the Steam store.</p>
-            <a href={KO_FI_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center hover:text-foreground sm:min-h-0">
+            <a href={KO_FI_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center hover:text-foreground fine:min-h-0">
               Enjoying Sift? Buy me a coffee<span className="sr-only"> on Ko-fi (opens in a new tab)</span>
             </a>
           </div>

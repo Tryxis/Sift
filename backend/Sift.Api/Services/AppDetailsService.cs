@@ -20,7 +20,7 @@ namespace Sift.Api.Services;
 /// Store-page details and Steam Deck rating for one app. Served from steam_app_details while the
 /// row is fresh; otherwise fetched from the public store endpoints and stored (for apps Sift
 /// knows about). Responses are also held in memory; one built from a failed lookup only briefly.
-/// </summary>
+/// </summary>.   
 public sealed partial class AppDetailsService(
     AppDbContext db,
     ISteamStoreClient steamStoreClient,

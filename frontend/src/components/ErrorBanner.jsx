@@ -13,7 +13,7 @@ export function ErrorBanner({ message, onDismiss, className }) {
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground sm:m-0 sm:h-6 sm:w-6"
+        className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground fine:m-0 fine:h-6 fine:w-6"
       >
         <X className="h-4 w-4" />
       </button>

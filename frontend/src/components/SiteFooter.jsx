@@ -11,7 +11,7 @@ export function SiteFooter() {
         href={KO_FI_URL}
         target="_blank"
         rel="noreferrer"
-        className="group -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 transition-colors hover:text-foreground sm:min-h-0 sm:py-1"
+        className="group -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 transition-colors hover:text-foreground fine:min-h-0 sm:py-1"
       >
         <Coffee className="h-4 w-4 text-[#FF5E5B]/80 transition-colors group-hover:text-[#FF5E5B]" aria-hidden="true" />
         Enjoying Sift? Buy me a coffee

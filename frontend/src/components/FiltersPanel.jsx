@@ -27,7 +27,7 @@ function Option({ pressed, onClick, children, title, mixed = false }) {
       onClick={onClick}
       title={title}
       className={cn(
-        "inline-flex h-11 items-center gap-2 rounded-well border px-3.5 text-sm transition-colors sm:h-10",
+        "inline-flex h-11 items-center gap-2 rounded-well border px-3.5 text-sm transition-colors fine:h-10",
         pressed && "border-foreground bg-foreground/[0.06] text-foreground",
         mixed && "border-dashed border-status-problem/70 text-muted-foreground",
         !pressed && !mixed && "border-border-strong text-muted-foreground hover:border-dim hover:text-foreground"
@@ -70,7 +70,7 @@ function RangeRow({ definition, bounds = {}, onChange }) {
       placeholder={key === "min" ? "Min" : "Max"}
       aria-label={`${definition.label}, ${key === "min" ? "minimum" : "maximum"}`}
       onChange={(event) => onChange({ ...bounds, [key]: event.target.value })}
-      className="h-11 w-20 rounded-well border border-border-strong bg-abyss px-2 text-center font-mono text-base tabular-nums placeholder:font-sans placeholder:text-dim sm:h-10 sm:text-sm"
+      className="h-11 w-20 rounded-well border border-border-strong bg-abyss px-2 text-center font-mono text-base tabular-nums placeholder:font-sans placeholder:text-dim fine:h-10 sm:text-sm"
     />
   );
   return (

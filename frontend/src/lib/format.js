@@ -54,3 +54,19 @@ export function hoursLeftToBeat(games) {
   );
   return { hours: Math.round(minutes / 60), gameCount: unfinished.length };
 }
+
+/** A short "how long ago" for a stat tile: [value, unit], e.g. ["2d", " ago"], or ["Now", ""] under a minute. Rounds like formatRelativeTime so both agree. */
+export function compactAgo(isoDate) {
+  const minutes = Math.max(0, (Date.now() - new Date(isoDate).getTime()) / 60000);
+  const steps = [
+    [60, 1, "m"],
+    [60 * 24, 60, "h"],
+    [60 * 24 * 7, 60 * 24, "d"],
+    [60 * 24 * 30, 60 * 24 * 7, "w"],
+    [60 * 24 * 365, 60 * 24 * 30, "mo"],
+    [Infinity, 60 * 24 * 365, "y"],
+  ];
+  if (minutes < 1) return ["Now", ""];
+  const [, size, unit] = steps.find(([limit]) => minutes < limit);
+  return [`${Math.max(1, Math.round(minutes / size))}${unit}`, " ago"];
+}

@@ -16,9 +16,9 @@ const buttonVariants = cva(
         dashed: "border border-dashed border-border-strong text-muted-foreground hover:border-dim hover:text-foreground",
       },
       size: {
-        default: "h-11 px-5 text-[15px] sm:h-10",
-        sm: "h-11 px-3.5 sm:h-9",
-        icon: "h-11 w-11 sm:h-9 sm:w-9",
+        default: "h-11 px-5 text-[15px] fine:h-10",
+        sm: "h-11 px-3.5 fine:h-9",
+        icon: "h-11 w-11 fine:h-9 fine:w-9",
       },
     },
     defaultVariants: { variant: "default", size: "default" },
