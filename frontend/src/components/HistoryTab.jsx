@@ -305,9 +305,13 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
     const finishedTotal = finished.reduce((sum, item) => sum + finishedHours(item), 0);
     const bestRated = finished.filter(({ game }) => game?.reviewScore != null).sort((a, b) => b.game.reviewScore - a.game.reviewScore)[0];
     const longestAbandon = [...abandoned].sort((a, b) => finishedHours(b) - finishedHours(a))[0];
+    // Hours played: everything sifted this year, at its Finished Hours (else Steam's playtime), so
+    // it counts time from before Sift started tracking. The monthly snapshots only see play since.
+    const siftedHours = sifted.reduce((sum, item) => sum + finishedHours(item), 0);
+    const topSifted = [...sifted].sort((a, b) => finishedHours(b) - finishedHours(a))[0];
     const firstTrackedMonth = months.find((entry) => entry.minutes > 0)?.month;
-    const totals = { minutes, played: ranked.length, completed: finished.length };
-    return { sifted, breakdown, finished, abandoned, minutes, yearMinutes, totals, mostPlayed, bestRated, longestAbandon, finishedHours, finishedTotal, firstTrackedMonth };
+    const totals = { minutes: Math.round(siftedHours * 60), sifted: sifted.length, completed: finished.length };
+    return { sifted, breakdown, finished, abandoned, minutes, yearMinutes, totals, mostPlayed, bestRated, longestAbandon, finishedHours, finishedTotal, siftedHours, topSifted, firstTrackedMonth };
   }, [events, monthly, year, gamesById]);
 
   const copySummary = async () => {
@@ -317,7 +321,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
       `Completed: ${review.finished.length}${review.finished.length ? ` (${review.finished.map(({ event }) => event.name).join(", ")})` : ""}`,
       `Abandoned: ${review.abandoned.length}`,
       review.finished.length > 0 && `Hours to complete them: ${Math.round(review.finishedTotal).toLocaleString()}`,
-      `Hours played: ${Math.round(review.minutes / 60).toLocaleString()}`,
+      review.sifted.length > 0 && `Hours played: ${Math.round(review.siftedHours).toLocaleString()} across everything sifted`,
       review.mostPlayed[0] && `Most played: ${review.mostPlayed[0].name} (${formatHours(review.mostPlayed[0].minutes)})`,
       review.bestRated && `Best-rated finish: ${review.bestRated.event.name}`,
     ].filter(Boolean);
@@ -386,8 +390,12 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
         />
         <Tile
           title="Hours played"
-          value={Math.round(review.minutes / 60).toLocaleString()}
-          detail={review.mostPlayed[0] ? `Top: ${review.mostPlayed[0].name} (${formatHours(review.mostPlayed[0].minutes)})` : "Counted from playtime gained between syncs"}
+          value={Math.round(review.siftedHours).toLocaleString()}
+          detail={
+            review.topSifted && review.finishedHours(review.topSifted) > 0
+              ? `Top: ${review.topSifted.event.name} (${formatHours(Math.round(review.finishedHours(review.topSifted) * 60))})`
+              : review.sifted.length ? null : `Across everything sifted in ${year}`
+          }
         />
         <Tile
           title="Best-rated finish"

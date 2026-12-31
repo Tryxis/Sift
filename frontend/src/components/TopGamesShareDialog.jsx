@@ -63,7 +63,7 @@ export function buildTopGamesContent({ year, games, totals, options, profileName
     stats: options.stats
       ? [
           { value: formatHours(totals.minutes), label: "Played" },
-          { value: String(totals.played), label: "Games" },
+          { value: String(totals.sifted), label: "Sifted" },
           { value: String(totals.completed), label: "Completed" },
         ]
       : [],
@@ -193,7 +193,7 @@ function IconButton({ label, onClick, disabled, children }) {
 
 /**
  * games: the whole library. yearMinutes: appId → minutes played in the year.
- * totals: { minutes, played, completed } for the year.
+ * totals: { minutes (finished time across everything sifted), sifted, completed } for the year.
  */
 function TopGamesBody({ year, games, yearMinutes, totals }) {
   const { steamId, profileName } = useGameActions();
