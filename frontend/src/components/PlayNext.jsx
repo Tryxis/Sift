@@ -102,6 +102,57 @@ function readQueueLayout() {
   }
 }
 
+const VIEW_KEY = "sift:play-next-view";
+const VIEWS = ["queue", "suggestions"];
+
+function readView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "suggestions" ? "suggestions" : "queue";
+  } catch {
+    return "queue";
+  }
+}
+
+/** Up next and Suggestions as two tabs, each with its count; arrow keys move between them. */
+function ViewTabs({ view, onChange, counts }) {
+  const labels = { queue: "Up next", suggestions: "Suggestions" };
+  const onKeyDown = (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = VIEWS[(VIEWS.indexOf(view) + (event.key === "ArrowRight" ? 1 : VIEWS.length - 1)) % VIEWS.length];
+    onChange(next);
+    document.getElementById(`play-next-tab-${next}`)?.focus();
+  };
+  return (
+    <div role="tablist" aria-label="Play next" className="flex gap-6 border-b border-border" onKeyDown={onKeyDown}>
+      {VIEWS.map((id) => {
+        const selected = view === id;
+        return (
+          <button
+            key={id}
+            id={`play-next-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`play-next-panel-${id}`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(id)}
+            className={cn(
+              "-mb-px inline-flex h-12 items-center gap-2 border-b-2 text-[17px] font-medium tracking-[-0.01em] transition-colors fine:h-11",
+              selected ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {labels[id]}
+            <span className={cn("rounded-md px-1.5 font-mono text-[13px] tabular-nums", selected ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground")}>
+              {counts[id].toLocaleString()}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const DRAG_HINT = "Drag to reorder. On touch, press and hold first.";
 
 /** The running order, as covers or rows. Drag to reorder, or use each game's move and remove buttons. */
@@ -127,7 +178,7 @@ function QueueView({ queue, layout, onUpdateGames, onOpen, readOnly }) {
       >
         {readOnly
           ? "This library has no running order."
-          : "Fill it from your Library's filters and sort, add a suggestion below, or use Add to Up Next in any game's details."}
+          : "Fill it from your Library's filters and sort, pick from Suggestions, or use Add to Up Next in any game's details."}
       </EmptyState>
     );
   }
@@ -406,6 +457,15 @@ export function PlayNext({ games, allGames, onFillQueue, onUpdateGamesWithUndo }
   const { openDetails, updateGames, readOnly } = useGameActions();
   const [queueLayout, setQueueLayoutState] = useState(readQueueLayout);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [view, setViewState] = useState(readView);
+  const setView = (next) => {
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* not essential */
+    }
+  };
   const setQueueLayout = (next) => {
     setQueueLayoutState(next);
     try {
@@ -459,13 +519,15 @@ export function PlayNext({ games, allGames, onFillQueue, onUpdateGamesWithUndo }
   const queuedHours = queue.reduce((sum, game) => sum + (game.timeToBeatMainMinutes ?? 0), 0);
 
   return (
-    <div className="space-y-14">
+    <div className="space-y-6">
+      <ViewTabs view={view} onChange={setView} counts={{ queue: queue.length, suggestions: ranked.length }} />
+      {view === "queue" && (
+      <div role="tabpanel" id="play-next-panel-queue" aria-labelledby="play-next-tab-queue">
       <PageSection
         id="up-next"
-        title="Up next"
         description={
           queue.length
-            ? `${queue.length} ${queue.length === 1 ? "game" : "games"} in order${queuedHours ? `, about ${minutesToHours(queuedHours)}h of main story` : ""}.${readOnly ? "" : " Shown as a badge on covers and saved with your library."}`
+            ? `${queue.length} ${queue.length === 1 ? "game" : "games"} in order${queuedHours ? `, about ${minutesToHours(queuedHours)}h of main story` : ""}.`
             : readOnly ? "This library's running order." : "Your own running order, saved with your library."
         }
         actions={
@@ -501,10 +563,13 @@ export function PlayNext({ games, allGames, onFillQueue, onUpdateGamesWithUndo }
           />
         )}
       </PageSection>
+      </div>
+      )}
 
+      {view === "suggestions" && (
+      <div role="tabpanel" id="play-next-panel-suggestions" aria-labelledby="play-next-tab-suggestions">
       <PageSection
         id="suggestions"
-        title="Suggestions"
         description="Unplayed backlog games with a review score, best match first. Search and range filters apply."
         actions={
           <>
@@ -610,6 +675,8 @@ export function PlayNext({ games, allGames, onFillQueue, onUpdateGamesWithUndo }
           </div>
         )}
       </PageSection>
+      </div>
+      )}
     </div>
   );
 }
