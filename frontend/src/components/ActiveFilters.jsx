@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { FILTERS_BY_ID, hasBound } from "@/lib/filters";
 import { STATUS_META } from "@/lib/status";
 
-function chipsFor(filters) {
+export function chipsFor(filters) {
   const chips = [];
   for (const status of filters.selectedStatuses) {
     chips.push({ key: `s-${status}`, label: "Status", value: STATUS_META[status]?.label ?? status, remove: () => filters.toggleStatus(status) });

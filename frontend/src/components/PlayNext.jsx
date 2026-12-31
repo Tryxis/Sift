@@ -1,9 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, EyeOff, ListPlus, Shuffle, SlidersHorizontal, ThumbsUp, Undo2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, EyeOff, GripVertical, LayoutGrid, ListOrdered, ListPlus, ListX, Rows3, Shuffle, SlidersHorizontal, ThumbsUp, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CoverThumb, EmptyState, Meter, PageSection, Panel, Segmented } from "@/components/ui/page";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { CoverThumb, EmptyState, LayoutToggle, Meter, PageSection, Panel, Segmented } from "@/components/ui/page";
 import { minutesToHours } from "@/lib/format";
-import { addToQueuePatch, moveInQueue, queueOf } from "@/lib/queue";
+import { addToQueuePatch, clearQueue, moveInQueue, queueOf } from "@/lib/queue";
+import { useSortable } from "@/hooks/useSortable";
 import { cn } from "@/lib/utils";
 import { heroSources } from "@/lib/covers";
 import { useGameActions } from "./GameActions";
@@ -17,11 +20,45 @@ const LENGTHS = [
 
 const WEIGHTS_KEY = "sift:playNextWeights";
 const DEFAULT_WEIGHTS = { quality: 60, shortness: 25, confidence: 15 };
-const WEIGHT_LABELS = {
-  quality: ["Review score", "How well rated it is"],
-  shortness: ["Shortness", "Prefer games you can finish sooner"],
-  confidence: ["Popularity", "Prefer scores backed by lots of reviews"],
-};
+// The three things a match score blends. `tone` ties each slider to its slice of the mix bar.
+const FACTORS = [
+  {
+    key: "quality",
+    label: "Review score",
+    question: "How well reviewed is it?",
+    tone: "bg-accent",
+    describe: (game) => `${Math.round(game.reviewScore)}% positive`,
+  },
+  {
+    key: "shortness",
+    label: "Shortness",
+    question: "Could you finish it soon?",
+    tone: "bg-accent/55",
+    describe: (game) => (game.timeToBeatMainMinutes == null ? "no estimate" : `about ${minutesToHours(game.timeToBeatMainMinutes)}h`),
+  },
+  {
+    key: "confidence",
+    label: "Popularity",
+    question: "Do lots of players back that score?",
+    tone: "bg-accent/25",
+    describe: (game) => `${(game.reviewCount ?? 0).toLocaleString()} reviews`,
+  },
+];
+
+const PRESETS = [
+  { id: "balanced", label: "Balanced", weights: DEFAULT_WEIGHTS },
+  { id: "rated", label: "Best reviewed", weights: { quality: 100, shortness: 0, confidence: 0 } },
+  { id: "quick", label: "Quick to finish", weights: { quality: 35, shortness: 65, confidence: 0 } },
+  { id: "crowd", label: "Crowd favourites", weights: { quality: 50, shortness: 0, confidence: 50 } },
+];
+const presetFor = (weights) =>
+  PRESETS.find((preset) => FACTORS.every(({ key }) => preset.weights[key] === weights[key]))?.id ?? "custom";
+
+/** Each factor's share of the match, 0–1. All zero means nothing counts. */
+function shares(weights) {
+  const total = FACTORS.reduce((sum, { key }) => sum + weights[key], 0);
+  return Object.fromEntries(FACTORS.map(({ key }) => [key, total ? weights[key] / total : 0]));
+}
 
 function readWeights() {
   try {
@@ -34,18 +71,48 @@ function readWeights() {
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 const mainHours = (game) => (game.timeToBeatMainMinutes == null ? null : minutesToHours(game.timeToBeatMainMinutes));
 
-/** 0–1 ranking score; games with no length estimate get a neutral shortness. */
-function rankScore(game, weights) {
-  const quality = clamp01((game.reviewScore - 50) / 50);
+/** How a game does on each factor, 0–1; games with no length estimate get a neutral shortness. */
+function rankParts(game) {
   const hours = game.timeToBeatMainMinutes == null ? null : game.timeToBeatMainMinutes / 60;
-  const shortness = hours == null ? 0.5 : clamp01(1 - Math.log10(Math.max(hours, 1)) / 2); // 1h → 1, 100h → 0
-  const confidence = clamp01(Math.log10((game.reviewCount ?? 0) + 1) / 5.5); // ~300k reviews → 1
-  const total = weights.quality + weights.shortness + weights.confidence || 1;
-  return (quality * weights.quality + shortness * weights.shortness + confidence * weights.confidence) / total;
+  return {
+    quality: clamp01((game.reviewScore - 50) / 50),
+    shortness: hours == null ? 0.5 : clamp01(1 - Math.log10(Math.max(hours, 1)) / 2), // 1h → 1, 100h → 0
+    confidence: clamp01(Math.log10((game.reviewCount ?? 0) + 1) / 5.5), // ~300k reviews → 1
+  };
 }
 
-/** The running order as covers, numbered; each moves earlier or later, or leaves the queue. */
-function QueueGrid({ queue, onUpdateGames, onOpen, readOnly }) {
+/** 0–1 match: each factor's result, weighted by its share. */
+function rankScore(game, weights) {
+  const parts = rankParts(game);
+  const share = shares(weights);
+  return FACTORS.reduce((sum, { key }) => sum + parts[key] * share[key], 0);
+}
+
+const QUEUE_LAYOUTS = [
+  ["cards", "Cards", LayoutGrid],
+  ["list", "List", Rows3],
+];
+const QUEUE_LAYOUT_KEY = "sift:queue-layout";
+
+function readQueueLayout() {
+  try {
+    return localStorage.getItem(QUEUE_LAYOUT_KEY) === "list" ? "list" : "cards";
+  } catch {
+    return "cards";
+  }
+}
+
+const DRAG_HINT = "Drag to reorder. On touch, press and hold first.";
+
+/** The running order, as covers or rows. Drag to reorder, or use each game's move and remove buttons. */
+function QueueView({ queue, layout, onUpdateGames, onOpen, readOnly }) {
+  const byId = useMemo(() => new Map(queue.map((game) => [game.appId, game])), [queue]);
+  const sortable = useSortable({
+    ids: queue.map((game) => game.appId),
+    onMove: (from, to) => onUpdateGames(moveInQueue(queue, from, to)),
+    disabled: readOnly || queue.length < 2,
+  });
+
   if (!queue.length) {
     return (
       <EmptyState
@@ -60,72 +127,234 @@ function QueueGrid({ queue, onUpdateGames, onOpen, readOnly }) {
       >
         {readOnly
           ? "This library has no running order."
-          : "Add a suggestion below, or use Add to Up Next in any game's details, to line up what you'll play next."}
+          : "Fill it from your Library's filters and sort, add a suggestion below, or use Add to Up Next in any game's details."}
       </EmptyState>
     );
   }
+
+  const games = sortable.ids.map((id) => byId.get(id)).filter(Boolean);
+  const dragged = sortable.draggingId == null ? null : byId.get(sortable.draggingId);
+  const draggable = !readOnly && queue.length > 1;
+  const isList = layout === "list";
+  // While lifted, an item leaves a dashed gap where it will land.
+  const liftClass = "select-none [-webkit-touch-callout:none] data-[dragging]:opacity-30 data-[dragging]:[outline:1px_dashed_hsl(var(--border-strong))] data-[dragging]:outline-offset-4";
+
+  const moveButtons = (game, index) => (
+    <>
+      <Button variant={isList ? "ghost" : "outline"} size="icon" aria-label={`Move ${game.name} earlier`} disabled={index === 0} onClick={() => onUpdateGames(moveInQueue(queue, index, index - 1))}>
+        {isList ? <ArrowUp className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
+      </Button>
+      <Button variant={isList ? "ghost" : "outline"} size="icon" aria-label={`Move ${game.name} later`} disabled={index === queue.length - 1} onClick={() => onUpdateGames(moveInQueue(queue, index, index + 1))}>
+        {isList ? <ArrowDown className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+      </Button>
+      <Button variant="ghost" size="icon" className={isList ? "" : "ml-auto"} aria-label={`Remove ${game.name} from Up Next`} onClick={() => onUpdateGames([{ appId: game.appId, patch: { priority: 0 } }])}>
+        <X className="h-4 w-4" />
+      </Button>
+    </>
+  );
+
   return (
-    <ol className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-      {queue.map((game, index) => {
-        const hours = mainHours(game);
-        return (
-          <li key={game.appId} className="min-w-0" data-app-id={game.appId}>
-            <button type="button" onClick={() => onOpen(game.appId)} className="zoom-on-hover group relative block w-full overflow-hidden rounded-xl text-left" aria-label={`${index + 1}. ${game.name}. Open details`}>
-              <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="rounded-xl" />
-              <span className="absolute left-2 top-2 flex h-8 min-w-8 items-center justify-center rounded-lg bg-accent px-2 font-mono text-[15px] font-medium text-accent-foreground">{index + 1}</span>
-            </button>
-            <p className="mt-3 truncate text-[15px] font-medium" title={game.name}>{game.name}</p>
-            <p className="font-mono text-[13px] text-muted-foreground">{hours == null ? "No estimate" : `${hours}h main story`}</p>
-            {!readOnly && (
-              <div className="mt-2 flex gap-1">
-                <Button variant="outline" size="icon" aria-label={`Move ${game.name} earlier`} disabled={index === 0} onClick={() => onUpdateGames(moveInQueue(queue, index, index - 1))}>
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-                <Button variant="outline" size="icon" aria-label={`Move ${game.name} later`} disabled={index === queue.length - 1} onClick={() => onUpdateGames(moveInQueue(queue, index, index + 1))}>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" className="ml-auto" aria-label={`Remove ${game.name} from Up Next`} onClick={() => onUpdateGames([{ appId: game.appId, patch: { priority: 0 } }])}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      {isList ? (
+        <Panel as="ol" className="divide-y divide-border" aria-describedby={draggable ? "queue-drag-hint" : undefined}>
+          {games.map((game, index) => {
+            const hours = mainHours(game);
+            return (
+              <li
+                key={game.appId}
+                data-app-id={game.appId}
+                {...(draggable ? sortable.itemProps(game.appId) : {})}
+                className={cn("grid grid-cols-[20px_28px_40px_minmax(0,1fr)_auto] items-center gap-2 bg-card px-2 py-2 sm:grid-cols-[28px_28px_40px_minmax(0,1fr)_auto] sm:gap-3 sm:px-4", draggable && "fine:cursor-grab", liftClass)}
+              >
+                <span className="text-center font-mono text-[13px] tabular-nums text-accent">{index + 1}</span>
+                <span className={cn("flex justify-center text-dim", !draggable && "invisible")} aria-hidden="true"><GripVertical className="h-4 w-4" /></span>
+                <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(game.appId)} className="block w-10">
+                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="w-10 rounded" />
+                </button>
+                <button type="button" onClick={() => onOpen(game.appId)} className="min-w-0 text-left">
+                  <span className="block truncate text-[15px] hover:underline">{game.name}</span>
+                  <span className="block font-mono text-[13px] text-muted-foreground">{hours == null ? "No estimate" : `${hours}h main story`}</span>
+                </button>
+                {!readOnly ? <span className="flex" data-no-drag>{moveButtons(game, index)}</span> : <span />}
+              </li>
+            );
+          })}
+        </Panel>
+      ) : (
+        <ol className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" aria-describedby={draggable ? "queue-drag-hint" : undefined}>
+          {games.map((game, index) => {
+            const hours = mainHours(game);
+            return (
+              <li key={game.appId} className={cn("min-w-0 rounded-xl", draggable && "fine:cursor-grab", liftClass)} data-app-id={game.appId} {...(draggable ? sortable.itemProps(game.appId) : {})}>
+                <button type="button" onClick={() => onOpen(game.appId)} className={cn("zoom-on-hover group relative block w-full overflow-hidden rounded-xl text-left", draggable && "fine:cursor-grab")} aria-label={`${index + 1}. ${game.name}. Open details`}>
+                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="pointer-events-none rounded-xl" />
+                  <span className="absolute left-2 top-2 flex h-8 min-w-8 items-center justify-center rounded-lg bg-accent px-2 font-mono text-[15px] font-medium text-accent-foreground">{index + 1}</span>
+                </button>
+                <p className="mt-3 truncate text-[15px] font-medium" title={game.name}>{game.name}</p>
+                <p className="font-mono text-[13px] text-muted-foreground">{hours == null ? "No estimate" : `${hours}h main story`}</p>
+                {!readOnly && <div className="mt-2 flex gap-1" data-no-drag>{moveButtons(game, index)}</div>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {draggable && <p id="queue-drag-hint" className="text-[13px] text-dim">{DRAG_HINT}</p>}
+      {dragged && sortable.overlaySize && createPortal(
+        <div
+          ref={sortable.overlayRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed left-0 top-0 z-[100] cursor-grabbing will-change-transform"
+          style={{ width: sortable.overlaySize.width }}
+        >
+          {isList ? (
+            <div className="flex items-center gap-3 rounded-well border border-accent/60 bg-popover px-3 py-2 shadow-[0_16px_40px_hsl(30_20%_2%/0.7)]" style={{ height: sortable.overlaySize.height }}>
+              <GripVertical className="h-4 w-4 text-dim" />
+              <CoverThumb appId={dragged.appId} name={dragged.name} headerImageUrl={dragged.headerImageUrl} capsuleImageUrl={dragged.capsuleImageUrl} className="w-10 rounded" />
+              <span className="min-w-0 truncate text-[15px]">{dragged.name}</span>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-xl shadow-[0_20px_50px_hsl(30_20%_2%/0.75)] ring-1 ring-accent/60">
+              <CoverThumb appId={dragged.appId} name={dragged.name} headerImageUrl={dragged.headerImageUrl} capsuleImageUrl={dragged.capsuleImageUrl} className="rounded-xl" />
+            </div>
+          )}
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
 
-function WeightsPanel({ weights, onChange }) {
+/** Asks before emptying the queue, since a stray click would lose a running order built by hand. */
+function ClearQueueDialog({ open, onOpenChange, count, onConfirm }) {
   return (
-    <Panel className="grid gap-5 p-4 sm:grid-cols-3 sm:p-5">
-      {Object.entries(WEIGHT_LABELS).map(([key, [label, hint]]) => (
-        <label key={key} className="block space-y-2">
-          <span className="flex justify-between text-[15px]">
-            {label}
-            <span className="font-mono tabular-nums text-muted-foreground">{weights[key]}</span>
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="5"
-            value={weights[key]}
-            onChange={(event) => onChange({ ...weights, [key]: Number(event.target.value) })}
-            className="h-6 w-full accent-[hsl(var(--accent))]"
-          />
-          <span className="block text-[13px] text-muted-foreground">{hint}</span>
-        </label>
-      ))}
-      <Button variant="outline" size="sm" className="justify-self-start sm:col-span-3" onClick={() => onChange(DEFAULT_WEIGHTS)}>
-        Reset to defaults
-      </Button>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <div className="space-y-5 p-5 sm:p-6">
+          <div className="pr-12">
+            <DialogTitle className="font-display text-[19px] font-medium tracking-[-0.02em]">Clear Up Next?</DialogTitle>
+            <DialogDescription className="mt-1.5 text-[15px] text-muted-foreground">
+              This removes all {count} {count === 1 ? "game" : "games"} from your running order. The games stay in your library.
+            </DialogDescription>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button onClick={() => { onConfirm(); onOpenChange(false); }}>
+              <ListX className="h-4 w-4" aria-hidden="true" />
+              Clear {count} {count === 1 ? "game" : "games"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The match score explained and tuned: presets, a bar showing how the score is split, and a
+ * slider per factor. Sliders are relative, so each one shows its share of the whole.
+ */
+function WeightsPanel({ weights, onChange }) {
+  const share = shares(weights);
+  const allOff = FACTORS.every(({ key }) => weights[key] === 0);
+  const preset = presetFor(weights);
+  return (
+    <Panel className="space-y-5 p-4 sm:p-5">
+      <div className="space-y-1.5">
+        <h3 className="text-[15px] font-medium">How suggestions are ranked</h3>
+        <p className="max-w-[68ch] text-[15px] text-muted-foreground">
+          Each game gets a match score out of 100, built from the three things below. The sliders set how much each one counts
+          compared with the others, so turning one up shrinks the share of the rest.
+        </p>
+      </div>
+
+      <Segmented
+        label="Ranking preset"
+        options={[...PRESETS, ...(preset === "custom" ? [{ id: "custom", label: "Custom" }] : [])]}
+        value={preset}
+        onChange={(id) => id !== "custom" && onChange(PRESETS.find((option) => option.id === id).weights)}
+      />
+
+      <div className="space-y-2">
+        <p className="text-[13px] text-muted-foreground">What the match score is made of</p>
+        {allOff ? (
+          <p className="rounded-well border border-dashed border-border-strong px-3 py-2 text-[13px] text-muted-foreground">
+            Everything is off, so every game scores the same. Turn a slider up to rank them.
+          </p>
+        ) : (
+          <>
+            <div className="flex h-3 overflow-hidden rounded-full bg-border" aria-hidden="true">
+              {FACTORS.map(({ key, tone }) => (
+                <span key={key} className={cn("h-full transition-[width] duration-300 ease-out", tone)} style={{ width: `${share[key] * 100}%` }} />
+              ))}
+            </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+              {FACTORS.map(({ key, label, tone }) => (
+                <li key={key} className="flex items-center gap-1.5">
+                  <span className={cn("h-2.5 w-2.5 rounded-sm", tone)} aria-hidden="true" />
+                  {label} <span className="font-mono tabular-nums text-muted-foreground">{Math.round(share[key] * 100)}%</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
+      <div className="grid gap-5 border-t border-border pt-5 sm:grid-cols-3">
+        {FACTORS.map(({ key, label, question, tone }) => (
+          <label key={key} className="block space-y-2">
+            <span className="flex items-center justify-between gap-2 text-[15px]">
+              <span className="flex items-center gap-2">
+                <span className={cn("h-2.5 w-2.5 rounded-sm", tone)} aria-hidden="true" />
+                {label}
+              </span>
+              <span className="font-mono text-[13px] tabular-nums text-muted-foreground">
+                {weights[key] === 0 ? "off" : `${Math.round(share[key] * 100)}% of score`}
+              </span>
+            </span>
+            <span className="block text-[13px] text-foreground/80">{question}</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={weights[key]}
+              aria-valuetext={weights[key] === 0 ? "Off" : `${Math.round(share[key] * 100)} percent of the match score`}
+              onChange={(event) => onChange({ ...weights, [key]: Number(event.target.value) })}
+              className="h-6 w-full accent-[hsl(var(--accent))]"
+            />
+            <span className="flex justify-between text-[13px] text-dim" aria-hidden="true"><span>Ignore</span><span>Counts most</span></span>
+          </label>
+        ))}
+      </div>
     </Panel>
   );
 }
 
+/** Why a game scored what it did: each factor's points out of the most it could give. */
+function MatchBreakdown({ game, weights }) {
+  const parts = rankParts(game);
+  const share = shares(weights);
+  const counted = FACTORS.filter(({ key }) => share[key] > 0);
+  if (!counted.length) return null;
+  return (
+    <ul className="space-y-1.5" aria-label="Why it matches">
+      {counted.map(({ key, label, tone, describe }) => (
+        <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">
+          <span className="min-w-0 truncate text-muted-foreground">
+            <span className="text-foreground">{label}</span> · {describe(game)}
+          </span>
+          <span className="font-mono tabular-nums text-muted-foreground">
+            <span className="text-foreground">{Math.round(parts[key] * share[key] * 100)}</span>/{Math.round(share[key] * 100)}
+          </span>
+          <Meter percent={parts[key] * 100} barClassName={tone} className="col-span-2 h-1" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The best match (or the one Pick for me drew) as one wide card: the art, why it ranks, and the two things to do with it. */
-function FeaturedPick({ entry, isPicked, onOpen, onQueue, onNotInterested, readOnly }) {
+function FeaturedPick({ entry, weights, isPicked, onOpen, onQueue, onNotInterested, readOnly }) {
   const { game, score } = entry;
   const hours = mainHours(game);
   const [artIndex, setArtIndex] = useState(0);
@@ -149,9 +378,10 @@ function FeaturedPick({ entry, isPicked, onOpen, onQueue, onNotInterested, readO
           </p>
         </div>
         <div className="space-y-2">
-          <div className="flex justify-between text-[13px] text-muted-foreground"><span>Match</span><span className="font-mono text-foreground">{Math.round(score * 100)}</span></div>
+          <div className="flex justify-between text-[13px] text-muted-foreground"><span>Match</span><span className="font-mono text-foreground">{Math.round(score * 100)}<span className="text-muted-foreground">/100</span></span></div>
           <Meter percent={score * 100} />
         </div>
+        <MatchBreakdown game={game} weights={weights} />
         <div className="mt-auto flex flex-wrap gap-2">
           {!readOnly && (
             <Button onClick={() => onQueue(game.appId)}>
@@ -172,8 +402,18 @@ function FeaturedPick({ entry, isPicked, onOpen, onQueue, onNotInterested, readO
 }
 
 /** Unplayed, rated backlog games ranked by adjustable weights. Uses the filter scope, not the status filter. */
-export function PlayNext({ games, allGames }) {
+export function PlayNext({ games, allGames, onFillQueue, onUpdateGamesWithUndo }) {
   const { openDetails, updateGames, readOnly } = useGameActions();
+  const [queueLayout, setQueueLayoutState] = useState(readQueueLayout);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const setQueueLayout = (next) => {
+    setQueueLayoutState(next);
+    try {
+      localStorage.setItem(QUEUE_LAYOUT_KEY, next);
+    } catch {
+      /* not essential */
+    }
+  };
   const [length, setLength] = useState("any");
   const [weights, setWeightsState] = useState(readWeights);
   const [showWeights, setShowWeights] = useState(false);
@@ -228,8 +468,38 @@ export function PlayNext({ games, allGames }) {
             ? `${queue.length} ${queue.length === 1 ? "game" : "games"} in order${queuedHours ? `, about ${minutesToHours(queuedHours)}h of main story` : ""}.${readOnly ? "" : " Shown as a badge on covers and saved with your library."}`
             : readOnly ? "This library's running order." : "Your own running order, saved with your library."
         }
+        actions={
+          <>
+            {!readOnly && (
+              <Button variant="outline" size="sm" onClick={onFillQueue}>
+                <ListOrdered className="h-4 w-4" aria-hidden="true" />
+                Fill from Library
+              </Button>
+            )}
+            {!readOnly && queue.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-haspopup="dialog"
+                onClick={() => setConfirmClear(true)}
+              >
+                <ListX className="h-4 w-4" aria-hidden="true" />
+                Clear
+              </Button>
+            )}
+            {queue.length > 0 && <LayoutToggle options={QUEUE_LAYOUTS} value={queueLayout} onChange={setQueueLayout} />}
+          </>
+        }
       >
-        <QueueGrid queue={queue} onUpdateGames={updateGames} onOpen={openDetails} readOnly={readOnly} />
+        <QueueView queue={queue} layout={queueLayout} onUpdateGames={updateGames} onOpen={openDetails} readOnly={readOnly} />
+        {!readOnly && (
+          <ClearQueueDialog
+            open={confirmClear && queue.length > 0}
+            onOpenChange={setConfirmClear}
+            count={queue.length}
+            onConfirm={() => onUpdateGamesWithUndo(clearQueue(queue), `Up Next cleared (${queue.length} ${queue.length === 1 ? "game" : "games"})`)}
+          />
+        )}
       </PageSection>
 
       <PageSection
@@ -259,6 +529,7 @@ export function PlayNext({ games, allGames }) {
             <FeaturedPick
               key={featured.game.appId}
               entry={featured}
+              weights={weights}
               isPicked={featured.game.appId === pickedId}
               onOpen={openDetails}
               onQueue={addToQueue}

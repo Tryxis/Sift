@@ -24,7 +24,7 @@ export const PAGE_LABELS = { library: "Library", ...Object.fromEntries(PAGES.map
 
 const SEARCH_MODES = [
   { id: "games", label: "Games", placeholder: "Search games" },
-  { id: "profiles", label: "Steam profiles", placeholder: "Look up a Steam profile" },
+  { id: "profiles", label: "Steam profiles", placeholder: "Search profiles" },
 ];
 const SEARCH_MODE_KEY = "sift:search-mode";
 const GAME_RESULTS = 8;

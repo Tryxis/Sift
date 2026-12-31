@@ -25,3 +25,5 @@ secrets.json
 .neon
 
 .fake
+# Browser-testing scratch output
+.playwright-cli/

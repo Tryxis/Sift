@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppWindow, ChevronDown, Search, X, LayoutGrid, List, Rows3, SlidersHorizontal, Sparkles } from "lucide-react";
+import { AppWindow, ChevronDown, Search, X, LayoutGrid, List, ListOrdered, Rows3, SlidersHorizontal, Sparkles } from "lucide-react";
 import { configurationKey, createFilterConfiguration, useGameFilters } from "@/hooks/useGameFilters";
 import { inversePatch } from "@/hooks/useLibrary";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -30,6 +30,7 @@ import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { MetricsDashboard } from "./MetricsDashboard";
 import { Pagination } from "./Pagination";
 import { PlayNext } from "./PlayNext";
+import { FillQueueDialog } from "./FillQueueDialog";
 import { PlayingNow } from "./PlayingNow";
 import { ProfileSummary } from "./ProfileSummary";
 import { SavedViewsMenu, SaveViewForm } from "./SavedViewsMenu";
@@ -121,6 +122,16 @@ function NewGamesBanner({ games, onOpen, onDismiss }) {
   );
 }
 
+const dismissedNewKey = (steamId) => `sift:new-dismissed:${steamId}`;
+
+function readDismissedNew(steamId) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(dismissedNewKey(steamId)) ?? "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
 const KIND_LABELS = { Software: "software", Demo: "demos", Other: "DLC, soundtracks or videos" };
 const DISMISSED_NON_GAMES_KEY = "sift:dismissed-non-games";
 
@@ -176,8 +187,12 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
   const [activePresetId, setActivePresetId] = useState(null);
   const [detailsAppId, setDetailsAppId] = useState(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showFillQueue, setShowFillQueue] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [newBannerDismissed, setNewBannerDismissed] = useState(false);
+  // New games the banner was dismissed for, per profile. They keep their "New" badge for the
+  // week; the banner only comes back for games that arrive after the dismissal.
+  const [dismissedNew, setDismissedNew] = useState(() => ({ steamId: library.profile.steamId, ids: readDismissedNew(library.profile.steamId) }));
+  const dismissedNewIds = dismissedNew.steamId === library.profile.steamId ? dismissedNew.ids : readDismissedNew(library.profile.steamId);
   const [dismissedNonGames, setDismissedNonGames] = useState(readDismissedNonGames);
 
   // A shared link's filters win over the remembered saved view.
@@ -373,6 +388,18 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
   const countedGames = useMemo(() => library.games.filter(isCountable), [library.games]);
   const countedScopedGames = useMemo(() => filters.scopedGames.filter(isCountable), [filters.scopedGames]);
   const newGames = useMemo(() => library.games.filter((game) => newAppIds.has(game.appId)), [library.games, newAppIds]);
+  const bannerNewGames = useMemo(() => newGames.filter((game) => !dismissedNewIds.has(game.appId)), [newGames, dismissedNewIds]);
+  const dismissNewGames = () => {
+    // Only ids still badged are kept, so the list never outgrows the week's new games.
+    const ids = new Set([...dismissedNewIds].filter((appId) => newAppIds.has(appId)));
+    newGames.forEach((game) => ids.add(game.appId));
+    setDismissedNew({ steamId: library.profile.steamId, ids });
+    try {
+      localStorage.setItem(dismissedNewKey(library.profile.steamId), JSON.stringify([...ids]));
+    } catch {
+      // Not remembered across visits; the banner just comes back.
+    }
+  };
   const nonGames = useMemo(
     () => library.games.filter((game) => game.kind && game.kind !== "Game" && game.status === "Backlog" && !dismissedNonGames.has(game.appId)),
     [library.games, dismissedNonGames]
@@ -441,7 +468,7 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
           />
 
           <div className="px-4 pb-28 lg:px-10 lg:pb-12">
-            {!newBannerDismissed && <NewGamesBanner games={newGames} onOpen={setDetailsAppId} onDismiss={() => setNewBannerDismissed(true)} />}
+            <NewGamesBanner games={bannerNewGames} onOpen={setDetailsAppId} onDismiss={dismissNewGames} />
             <NonGamesBanner games={readOnly ? [] : nonGames} onOpen={setDetailsAppId} onMarkNotApplicable={markNonGamesNotApplicable} onDismiss={dismissNonGames} />
 
             {activeTab === "library" && (
@@ -502,6 +529,13 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
                   {activeTab === "library" && (
                     <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
                       <SortMenu sortColumn={filters.sortColumn} sortDirection={filters.sortDirection} onSortChange={filters.setSort} />
+                      {!readOnly && filters.filteredCount > 0 && (
+                        <Button variant="outline" size="sm" onClick={() => setShowFillQueue(true)} title="Put these games, in this order, into Up Next">
+                          <ListOrdered className="h-4 w-4" aria-hidden="true" />
+                          <span className="hidden sm:inline">Queue these</span>
+                          <span className="sm:hidden">Queue</span>
+                        </Button>
+                      )}
                       <div className="ml-auto hidden sm:block">
                         <LayoutToggle options={PRESENTATIONS} value={presentation} onChange={setPresentation} />
                       </div>
@@ -592,7 +626,12 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
             )}
             {activeTab === "play-next" && (
               <section aria-label="Play next" className="mt-6">
-                <PlayNext games={countedScopedGames} allGames={library.games} />
+                <PlayNext
+                  games={countedScopedGames}
+                  allGames={library.games}
+                  onFillQueue={() => setShowFillQueue(true)}
+                  onUpdateGamesWithUndo={updateGamesWithUndo}
+                />
               </section>
             )}
             {activeTab === "activity" && (
@@ -637,6 +676,17 @@ export function LibraryView({ library, newAppIds, isSyncing, readOnly = false, i
       />
       <GameDetailsDialog game={detailsGame} onOpenChange={(open) => !open && setDetailsAppId(null)} />
       <KeyboardShortcuts open={showShortcuts} onOpenChange={setShowShortcuts} />
+      {!readOnly && (
+        <FillQueueDialog
+          open={showFillQueue}
+          onOpenChange={setShowFillQueue}
+          games={filters.filteredGames}
+          allGames={library.games}
+          filters={filters}
+          onApply={updateGamesWithUndo}
+          onEditFilters={activeTab === "library" ? null : () => { setShowFillQueue(false); goToTab("library"); }}
+        />
+      )}
     </GameActionsProvider>
   );
 }

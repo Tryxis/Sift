@@ -21,3 +21,32 @@ export function moveInQueue(queue, fromIndex, toIndex) {
     .filter((change) => change.current !== change.patch.priority)
     .map(({ appId, patch }) => ({ appId, patch }));
 }
+
+/**
+ * Changes that fill the queue from an ordered list of games.
+ * - replace: the first `count` games become the whole queue, in order; everything else leaves it.
+ * - append: the first `count` games not already queued join the end, in order.
+ */
+export function fillQueue(allGames, ordered, { mode, count }) {
+  const queued = queueOf(allGames);
+  if (mode === "append") {
+    const queuedIds = new Set(queued.map((game) => game.appId));
+    let next = allGames.reduce((max, game) => Math.max(max, game.priority ?? 0), 0);
+    const picks = ordered.filter((game) => !queuedIds.has(game.appId)).slice(0, count);
+    return { picks, changes: picks.map((game) => ({ appId: game.appId, patch: { priority: Math.min(++next, 9999) } })) };
+  }
+  const picks = ordered.slice(0, count);
+  const pickIds = new Set(picks.map((game) => game.appId));
+  const changes = [
+    ...picks.map((game, index) => ({ appId: game.appId, patch: { priority: index + 1 }, current: game.priority }))
+      .filter((change) => change.current !== change.patch.priority)
+      .map(({ appId, patch }) => ({ appId, patch })),
+    ...queued.filter((game) => !pickIds.has(game.appId)).map((game) => ({ appId: game.appId, patch: { priority: 0 } })),
+  ];
+  return { picks, changes };
+}
+
+/** Changes that empty the queue. */
+export function clearQueue(queue) {
+  return queue.map((game) => ({ appId: game.appId, patch: { priority: 0 } }));
+}

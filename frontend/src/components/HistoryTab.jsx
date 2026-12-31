@@ -356,7 +356,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
           ) : null}
           <Button size="sm" onClick={() => setIsSharingTop(true)}>
             <Share2 className="h-4 w-4" aria-hidden="true" />
-            Share top games
+            Share your year
           </Button>
           <Button variant="outline" size="sm" onClick={copySummary}>
             <Copy className="h-4 w-4" aria-hidden="true" />
