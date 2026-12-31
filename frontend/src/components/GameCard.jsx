@@ -5,6 +5,7 @@ import { useGameActions } from "./GameActions";
 import { formatRelativeTime, minutesToHours } from "@/lib/format";
 import { progressPercent } from "@/lib/gameMath";
 import { getStatusMeta } from "@/lib/status";
+import { portraitSources } from "@/lib/covers";
 import { useGameStatusChange } from "@/hooks/useGameStatusChange";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +34,8 @@ export function GameCard({ game, onUpdateGame, isNew = false, queuePosition = nu
         <GameCover
           appId={game.appId}
           name={game.name}
-          src={`https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appId}/library_600x900.jpg`}
-          fallbackSrc={game.headerImageUrl}
+          src={portraitSources(game)[0]}
+          fallbackSrc={portraitSources(game)[1]}
           shape="portrait"
           className="rounded-none border-0"
         />

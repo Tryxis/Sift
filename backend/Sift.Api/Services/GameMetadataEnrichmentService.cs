@@ -5,11 +5,13 @@ using Sift.Api.Services.Results;
 namespace Sift.Api.Services;
 
 /// <summary>
-/// Runs each enrichment source in turn: Steam review scores (official, fast), HowLongToBeat,
+/// Runs each enrichment source in turn: store artwork (a few batched calls, and what users see
+/// first), Steam review scores (official, fast), HowLongToBeat,
 /// stored store-page details, then per-profile achievement progress. A source that fails is
 /// logged and skipped, so one broken upstream doesn't starve the sources after it.
 /// </summary>
 public sealed class GameMetadataEnrichmentService(
+    IStoreArtworkService storeArtworkService,
     IReviewScoreService reviewScoreService,
     IHowLongToBeatService howLongToBeatService,
     IStoreDetailsEnrichmentService storeDetailsEnrichmentService,
@@ -19,11 +21,12 @@ public sealed class GameMetadataEnrichmentService(
 {
     public async Task<EnrichmentRunResult> RunAsync(CancellationToken cancellationToken)
     {
+        var artwork = await RunStepAsync("store artwork", storeArtworkService.RefreshStaleAsync, cancellationToken);
         var reviews = await RunStepAsync("review scores", reviewScoreService.RefreshStaleAsync, cancellationToken);
         var timesToBeat = await RunStepAsync("HowLongToBeat", howLongToBeatService.RefreshStaleAsync, cancellationToken);
         var storeDetails = await RunStepAsync("store details", storeDetailsEnrichmentService.RefreshStaleAsync, cancellationToken);
         var achievements = await RunStepAsync("achievements", achievementEnrichmentService.RefreshStaleAsync, cancellationToken);
-        return new EnrichmentRunResult(reviews, timesToBeat, storeDetails, achievements);
+        return new EnrichmentRunResult(artwork, reviews, timesToBeat, storeDetails, achievements);
     }
 
     private async Task<int> RunStepAsync(string name, Func<CancellationToken, Task<int>> step, CancellationToken cancellationToken)

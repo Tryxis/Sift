@@ -86,6 +86,13 @@ public sealed class SteamStoreItemAssets
     /// <summary>Often "header.jpg", but newer apps use a hashed path like "abc123/header.jpg".</summary>
     [JsonPropertyName("header")]
     public string? Header { get; init; }
+
+    /// <summary>The 600×900 portrait cover, e.g. "library_600x900.jpg" or "abc123/library_capsule.jpg".</summary>
+    [JsonPropertyName("library_capsule")]
+    public string? LibraryCapsule { get; init; }
+
+    [JsonPropertyName("library_hero")]
+    public string? LibraryHero { get; init; }
 }
 
 public sealed class SteamStoreItemPurchaseOption

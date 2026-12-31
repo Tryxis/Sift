@@ -75,6 +75,7 @@ public sealed class WishlistService(
                 FirstNonBlank(store?.Name, knownName) ?? $"App {item.AppId}",
                 SteamImageUrls.StoreAsset(store?.Assets?.AssetUrlFormat, store?.Assets?.Header)
                     ?? SteamImageUrls.HeaderImage(item.AppId),
+                SteamImageUrls.StoreAsset(store?.Assets?.AssetUrlFormat, store?.Assets?.LibraryCapsule),
                 item.Priority,
                 item.DateAddedUnixSeconds > 0
                     ? DateTimeOffset.FromUnixTimeSeconds(item.DateAddedUnixSeconds).UtcDateTime

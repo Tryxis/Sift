@@ -23,7 +23,7 @@ function GameLine({ game, detail, className }) {
   const status = getStatusMeta(game.status);
   return (
     <button type="button" onClick={() => openDetails(game.appId)} className={cn("grid min-w-0 grid-cols-[36px_minmax(0,1fr)] items-center gap-3 text-left", className)}>
-      <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="w-9 rounded" />
+      <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="w-9 rounded" />
       <span className="block min-w-0">
         <span className="line-clamp-2 text-[15px] leading-snug hover:underline">{game.name}</span>
         <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">

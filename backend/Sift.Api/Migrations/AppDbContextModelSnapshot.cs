@@ -310,6 +310,25 @@ namespace Sift.Api.Migrations
                     b.Property<int>("AppId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("AssetUrlFormat")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime?>("AssetsCheckedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CapsuleAsset")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("HeaderAsset")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("HeroAsset")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("IconHash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, Loader2, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -107,57 +107,61 @@ function ThemeSwatch({ theme }) {
   return <span className="block h-9 w-full rounded-well border border-border-strong" style={{ background }} aria-hidden="true" />;
 }
 
-function ShareBody({ game, profileName }) {
-  const toast = useToast();
+/** The format and theme every share image uses, kept between visits and shared by all share panels. */
+export function useShareSettings() {
   const [settings, setSettings] = useState(readSettings);
-  const [art, setArt] = useState(undefined); // undefined while loading, null when there's none
-  const [isDrawing, setIsDrawing] = useState(true);
-  const [file, setFile] = useState(null);
-  const canvasRef = useRef(null);
-  const has = useMemo(() => availability(game), [game]);
-  const content = useMemo(() => buildShareContent(game, settings.options, profileName), [game, settings.options, profileName]);
-  const canShareFiles = typeof navigator !== "undefined" && typeof navigator.canShare === "function"
-    && navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] });
-
-  const update = (patch) => setSettings((current) => {
+  const update = useCallback((patch) => setSettings((current) => {
     const next = { ...current, ...patch };
     writeSettings(next);
     return next;
-  });
+  }), []);
+  return [settings, update];
+}
 
-  useEffect(() => {
-    ensureShareFonts();
-    let cancelled = false;
-    loadFirstImage(coverUrls(game.appId, game.headerImageUrl)).then((image) => !cancelled && setArt(image));
-    return () => {
-      cancelled = true;
-    };
-  }, [game.appId, game.headerImageUrl]);
+/**
+ * A share image's preview beside its controls: format, theme, whatever `children` adds, then
+ * Share and Download. `draw(canvas, { format, themeId })` paints the image; it reruns whenever
+ * `draw`, the format or the theme changes, so callers memoise it on their content. While
+ * `emptyMessage` is set there's nothing to draw yet: it shows in place of the preview.
+ */
+export function SharePanel({ title, description, previewLabel, fileName, shareTitle, settings, onUpdate, isLoading, draw, emptyMessage, children }) {
+  const toast = useToast();
+  const [isDrawing, setIsDrawing] = useState(true);
+  const [file, setFile] = useState(null);
+  const canvasRef = useRef(null);
+  const canShareFiles = typeof navigator !== "undefined" && typeof navigator.canShare === "function"
+    && navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] });
+
+  useEffect(ensureShareFonts, []);
 
   // Redraw on every change, then render the PNG straight away: Safari only allows sharing from
   // the click itself, with no waiting in between.
   useEffect(() => {
-    if (art === undefined) return undefined;
+    if (emptyMessage) {
+      setFile(null);
+      return undefined;
+    }
+    if (isLoading) return undefined;
     let cancelled = false;
     setIsDrawing(true);
     setFile(null);
     loadThemeFonts(settings.theme).then(() => {
       if (cancelled || !canvasRef.current) return;
-      const canvas = drawShareCard(canvasRef.current, { format: settings.format, themeId: settings.theme, content, art });
+      const canvas = draw(canvasRef.current, { format: settings.format, themeId: settings.theme });
       setIsDrawing(false);
       try {
         canvas.toBlob((blob) => {
-          if (!cancelled && blob) setFile(new File([blob], fileName(game, settings.format), { type: "image/png" }));
+          if (!cancelled && blob) setFile(new File([blob], fileName(settings.format), { type: "image/png" }));
         }, "image/png");
       } catch {
         // A cover served without CORS taints the canvas; the preview still shows, but can't be saved.
-        toast.show({ message: "This cover can't be exported. Try again later." });
+        toast.show({ message: "This image can't be exported. Try again later." });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [art, content, settings.format, settings.theme, game, toast]);
+  }, [emptyMessage, isLoading, draw, settings.format, settings.theme, fileName, toast]);
 
   const download = () => {
     if (!file) return;
@@ -171,7 +175,7 @@ function ShareBody({ game, profileName }) {
 
   const share = () => {
     if (!file) return;
-    navigator.share({ files: [file], title: game.name }).catch((error) => {
+    navigator.share({ files: [file], title: shareTitle }).catch((error) => {
       if (error.name !== "AbortError") toast.show({ message: `Couldn't share: ${error.message}` });
     });
   };
@@ -186,11 +190,19 @@ function ShareBody({ game, profileName }) {
             ref={canvasRef}
             width={width}
             height={height}
-            className={cn("block h-auto w-full rounded-well shadow-[0_12px_40px_hsl(220_33%_2%/0.7)] transition-opacity", isDrawing && "opacity-60")}
+            className={cn(
+              "block h-auto w-full rounded-well shadow-[0_12px_40px_hsl(220_33%_2%/0.7)] transition-opacity",
+              isDrawing && "opacity-60",
+              emptyMessage && "invisible"
+            )}
             role="img"
-            aria-label={`Share image preview for ${game.name}`}
+            aria-label={previewLabel}
           />
-          {(art === undefined || isDrawing) && (
+          {emptyMessage ? (
+            <p className="absolute inset-0 flex items-center justify-center rounded-well border border-dashed border-border-strong p-8 text-center text-sm text-muted-foreground">
+              {emptyMessage}
+            </p>
+          ) : (isLoading || isDrawing) && (
             <Loader2 className="absolute inset-0 m-auto h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
           )}
         </div>
@@ -198,8 +210,8 @@ function ShareBody({ game, profileName }) {
 
       <div className="space-y-5 p-4 sm:p-6">
         <div>
-          <DialogTitle className="font-display text-xl font-medium tracking-tight">Share {game.name}</DialogTitle>
-          <DialogDescription className="mt-1 text-sm text-muted-foreground">Sized for Instagram. Pick a look and what to show.</DialogDescription>
+          <DialogTitle className="font-display text-xl font-medium tracking-tight">{title}</DialogTitle>
+          <DialogDescription className="mt-1 text-sm text-muted-foreground">{description}</DialogDescription>
         </div>
 
         <fieldset>
@@ -210,7 +222,7 @@ function ShareBody({ game, profileName }) {
                 key={id}
                 type="button"
                 aria-pressed={settings.format === id}
-                onClick={() => update({ format: id })}
+                onClick={() => onUpdate({ format: id })}
                 className={cn(
                   "flex items-center gap-3 rounded-well border px-3 py-2 text-left text-sm transition-colors",
                   settings.format === id ? "border-foreground/70 bg-muted" : "border-border-strong hover:border-muted-foreground/60"
@@ -238,7 +250,7 @@ function ShareBody({ game, profileName }) {
                 key={theme.id}
                 type="button"
                 aria-pressed={settings.theme === theme.id}
-                onClick={() => update({ theme: theme.id })}
+                onClick={() => onUpdate({ theme: theme.id })}
                 className={cn(
                   "rounded-well border p-1.5 text-left text-xs transition-colors",
                   settings.theme === theme.id ? "border-foreground/70 bg-muted" : "border-border-strong hover:border-muted-foreground/60"
@@ -251,35 +263,7 @@ function ShareBody({ game, profileName }) {
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend className="text-[13px] font-medium text-dim">Show</legend>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {OPTIONS.map(([key, label]) => {
-              const checked = Boolean(settings.options[key]);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={checked && has[key]}
-                  disabled={!has[key]}
-                  title={has[key] ? undefined : "Nothing to show for this game"}
-                  onClick={() => update({ options: { ...settings.options, [key]: !checked } })}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors disabled:opacity-40",
-                    checked && has[key] ? "border-foreground/60 bg-muted text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {checked && has[key] && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          {settings.options.note && has.note && game.notesPrivate && (
-            <p className="mt-2 text-xs text-status-problem">This note is private. It&apos;ll be visible to anyone you share the image with.</p>
-          )}
-        </fieldset>
+        {children}
 
         <div className="flex flex-wrap gap-2 pt-1">
           {canShareFiles && (
@@ -298,6 +282,82 @@ function ShareBody({ game, profileName }) {
         </p>
       </div>
     </div>
+  );
+}
+
+/** A row of on/off chips. options: [[key, label]]; `available` greys out the ones with nothing to show. */
+export function ShareToggles({ options, values, available = {}, onChange, unavailableHint }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {options.map(([key, label]) => {
+        const has = available[key] ?? true;
+        const checked = Boolean(values[key]) && has;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="checkbox"
+            aria-checked={checked}
+            disabled={!has}
+            title={has ? undefined : unavailableHint}
+            onClick={() => onChange({ ...values, [key]: !values[key] })}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors disabled:opacity-40",
+              checked ? "border-foreground/60 bg-muted text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {checked && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ShareBody({ game, profileName }) {
+  const [settings, update] = useShareSettings();
+  const [art, setArt] = useState(undefined); // undefined while loading, null when there's none
+  const has = useMemo(() => availability(game), [game]);
+  const content = useMemo(() => buildShareContent(game, settings.options, profileName), [game, settings.options, profileName]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadFirstImage(coverUrls(game)).then((image) => !cancelled && setArt(image));
+    return () => {
+      cancelled = true;
+    };
+  }, [game]);
+
+  const draw = useCallback((canvas, options) => drawShareCard(canvas, { ...options, content, art }), [content, art]);
+  const name = useCallback((format) => fileName(game, format), [game]);
+
+  return (
+    <SharePanel
+      title={`Share ${game.name}`}
+      description="Sized for Instagram. Pick a look and what to show."
+      previewLabel={`Share image preview for ${game.name}`}
+      fileName={name}
+      shareTitle={game.name}
+      settings={settings}
+      onUpdate={update}
+      isLoading={art === undefined}
+      draw={draw}
+    >
+      <fieldset>
+        <legend className="text-[13px] font-medium text-dim">Show</legend>
+        <ShareToggles
+          options={OPTIONS}
+          values={settings.options}
+          available={has}
+          onChange={(options) => update({ options })}
+          unavailableHint="Nothing to show for this game"
+        />
+        {settings.options.note && has.note && game.notesPrivate && (
+          <p className="mt-2 text-xs text-status-problem">This note is private. It&apos;ll be visible to anyone you share the image with.</p>
+        )}
+      </fieldset>
+    </SharePanel>
   );
 }
 

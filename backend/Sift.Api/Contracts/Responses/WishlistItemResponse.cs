@@ -8,6 +8,7 @@ public sealed record WishlistItemResponse(
     int AppId,
     string Name,
     string HeaderImageUrl,
+    string? CapsuleImageUrl,
     int Priority,
     DateTime? AddedUtc,
     string? ReleaseDate,

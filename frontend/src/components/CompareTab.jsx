@@ -49,7 +49,7 @@ function SharedCover({ mine, theirs, note }) {
     <li className="min-w-0" data-app-id={mine.appId}>
       <button type="button" onClick={() => openDetails(mine.appId)} className="zoom-on-hover group block w-full text-left" aria-label={`${mine.name}. Open details`}>
         <span className="relative block overflow-hidden rounded-xl">
-          <CoverThumb appId={mine.appId} name={mine.name} headerImageUrl={mine.headerImageUrl} className="rounded-xl" />
+          <CoverThumb appId={mine.appId} name={mine.name} headerImageUrl={mine.headerImageUrl} capsuleImageUrl={mine.capsuleImageUrl} className="rounded-xl" />
           <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-md bg-background px-2 py-0.5 text-[13px] font-medium">
             <span className={cn("h-1.5 w-1.5 rounded-full", status.dotClass)} aria-hidden="true" />
             You: {status.label}
@@ -255,7 +255,7 @@ export function CompareTab({ profile, games, onOpenProfile }) {
                   <ol className="space-y-4">
                     {comparison.mostPlayed.map(({ mine, theirs }) => (
                       <li key={mine.appId} data-app-id={mine.appId} className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3">
-                        <CoverThumb appId={mine.appId} name={mine.name} headerImageUrl={mine.headerImageUrl} className="row-span-3 w-9 rounded" />
+                        <CoverThumb appId={mine.appId} name={mine.name} headerImageUrl={mine.headerImageUrl} capsuleImageUrl={mine.capsuleImageUrl} className="row-span-3 w-9 rounded" />
                         <button type="button" onClick={() => openDetails(mine.appId)} className="-my-2.5 truncate py-2.5 text-left text-[15px] hover:underline fine:my-0 fine:py-0">{mine.name}</button>
                         {[[mine.playtimeForeverMinutes, "bg-status-playing", "You"], [theirs.playtimeForeverMinutes, "bg-status-completed-before", themName]].map(([minutes, colour, who]) => (
                           <span key={who} className="mt-1.5 grid grid-cols-[minmax(0,1fr)_56px] items-center gap-2.5">
@@ -280,7 +280,7 @@ export function CompareTab({ profile, games, onOpenProfile }) {
                   {comparison.onlyTheirs.slice(0, 40).map((game) => (
                     <li key={game.appId}>
                       <a href={`https://store.steampowered.com/app/${game.appId}`} target="_blank" rel="noreferrer" className="grid min-h-14 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 hover:bg-card-2 sm:px-5">
-                        <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="w-8 rounded" />
+                        <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="w-8 rounded" />
                         <span className="flex min-w-0 items-center gap-1.5 text-[15px]">
                           <span className="truncate">{game.name}</span>
                           <ExternalLink className="h-3.5 w-3.5 shrink-0 text-dim" aria-hidden="true" />

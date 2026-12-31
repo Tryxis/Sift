@@ -43,7 +43,9 @@ public static class LibraryMappingExtensions
         return new(
             owned.AppId,
             owned.App.Name,
-            SteamImageUrls.HeaderImage(owned.AppId),
+            SteamImageUrls.HeaderImage(owned.App),
+            SteamImageUrls.StoreAsset(owned.App.AssetUrlFormat, owned.App.CapsuleAsset),
+            SteamImageUrls.StoreAsset(owned.App.AssetUrlFormat, owned.App.HeroAsset),
             SteamImageUrls.Icon(owned.AppId, owned.App.IconHash),
             owned.PlaytimeForeverMinutes,
             owned.PlaytimeTwoWeeksMinutes,

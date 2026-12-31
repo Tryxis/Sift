@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Clock, Copy, LayoutGrid, RefreshCw, Rows3, ThumbsUp } from "lucide-react";
+import { ArrowRight, Clock, Copy, LayoutGrid, RefreshCw, Rows3, Share2, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CoverThumb, EmptyState, LayoutToggle, Meter, PageSection, Panel, Segmented } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { TimeSeriesChart } from "./charts/TimeSeriesChart";
 import { GameCover } from "./GameCover";
 import { useGameActions } from "./GameActions";
+import { TopGamesShareDialog } from "./TopGamesShareDialog";
 
 const MONTHS = 24;
 const TIMELINE_PAGE = 24;
@@ -122,7 +123,7 @@ function ShelfCard({ event, game, hours, showStatus }) {
     <li className="min-w-0" data-app-id={event.appId}>
       <button type="button" onClick={() => openDetails(event.appId)} className="zoom-on-hover group block w-full text-left" aria-label={`${event.name}, ${STATUS_META[event.toStatus]?.label ?? event.toStatus} on ${formatDate(event.changedUtc)}. Open details`}>
         <span className="relative block overflow-hidden rounded-xl">
-          <CoverThumb appId={event.appId} name={event.name} headerImageUrl={game?.headerImageUrl} className="rounded-xl" />
+          <CoverThumb appId={event.appId} name={event.name} headerImageUrl={game?.headerImageUrl} capsuleImageUrl={game?.capsuleImageUrl} className="rounded-xl" />
           <span className="absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 text-[13px] font-medium">
             {finishedOn.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
           </span>
@@ -274,6 +275,7 @@ function SiftedShelf({ year, sifted, group, onGroupChange, gameHours }) {
 function YearInReview({ year, years, onYearChange, events, monthly, games }) {
   const toast = useToast();
   const [group, setGroup] = useState("All");
+  const [isSharingTop, setIsSharingTop] = useState(false);
   const gamesById = useMemo(() => new Map(games.map((game) => [game.appId, game])), [games]);
 
   const review = useMemo(() => {
@@ -295,13 +297,17 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
     months.forEach((entry) =>
       entry.games.forEach((game) => perGame.set(game.appId, { ...game, minutes: (perGame.get(game.appId)?.minutes ?? 0) + game.minutes }))
     );
-    const mostPlayed = [...perGame.values()].sort((a, b) => b.minutes - a.minutes).slice(0, 5);
+    const ranked = [...perGame.values()].filter((game) => game.minutes > 0).sort((a, b) => b.minutes - a.minutes);
+    const mostPlayed = ranked.slice(0, 5);
+    // The top games picker shows each game's hours this year and offers the most played first.
+    const yearMinutes = new Map(ranked.map((game) => [game.appId, game.minutes]));
     const finishedHours = ({ game }) => (game?.finishedHours != null ? Number(game.finishedHours) : game ? game.playtimeForeverMinutes / 60 : 0);
     const finishedTotal = finished.reduce((sum, item) => sum + finishedHours(item), 0);
     const bestRated = finished.filter(({ game }) => game?.reviewScore != null).sort((a, b) => b.game.reviewScore - a.game.reviewScore)[0];
     const longestAbandon = [...abandoned].sort((a, b) => finishedHours(b) - finishedHours(a))[0];
     const firstTrackedMonth = months.find((entry) => entry.minutes > 0)?.month;
-    return { sifted, breakdown, finished, abandoned, minutes, mostPlayed, bestRated, longestAbandon, finishedHours, finishedTotal, firstTrackedMonth };
+    const totals = { minutes, played: ranked.length, completed: finished.length };
+    return { sifted, breakdown, finished, abandoned, minutes, yearMinutes, totals, mostPlayed, bestRated, longestAbandon, finishedHours, finishedTotal, firstTrackedMonth };
   }, [events, monthly, year, gamesById]);
 
   const copySummary = async () => {
@@ -344,6 +350,10 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
               </select>
             </>
           ) : null}
+          <Button size="sm" onClick={() => setIsSharingTop(true)}>
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            Share top games
+          </Button>
           <Button variant="outline" size="sm" onClick={copySummary}>
             <Copy className="h-4 w-4" aria-hidden="true" />
             Copy summary
@@ -395,7 +405,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
               {review.mostPlayed.map((game, index) => (
                 <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[20px_36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
                   <span className="font-mono text-[13px] tabular-nums text-dim">{index + 1}</span>
-                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={gamesById.get(game.appId)?.headerImageUrl} className="row-span-2 w-9 rounded" />
+                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={gamesById.get(game.appId)?.headerImageUrl} capsuleImageUrl={gamesById.get(game.appId)?.capsuleImageUrl} className="row-span-2 w-9 rounded" />
                   <GameButton appId={game.appId} name={game.name} className="text-[15px]" />
                   <span className="font-mono text-[13px] tabular-nums">{minutesToHours(game.minutes)}h</span>
                   <Meter percent={(game.minutes / review.mostPlayed[0].minutes) * 100} className="col-span-2 col-start-3" />
@@ -412,6 +422,7 @@ function YearInReview({ year, years, onYearChange, events, monthly, games }) {
           )}
         </Panel>
       </div>
+      <TopGamesShareDialog year={year} games={games} yearMinutes={review.yearMinutes} totals={review.totals} open={isSharingTop} onOpenChange={setIsSharingTop} />
     </PageSection>
   );
 }
@@ -507,7 +518,7 @@ function Trends({ events, monthly, games }) {
 }
 
 function Timeline({ events, games }) {
-  const headers = useMemo(() => new Map(games.map((game) => [game.appId, game.headerImageUrl])), [games]);
+  const libraryGames = useMemo(() => new Map(games.map((game) => [game.appId, game])), [games]);
   const [shown, setShown] = useState(TIMELINE_PAGE);
   const groups = useMemo(() => {
     const byMonth = new Map();
@@ -529,7 +540,7 @@ function Timeline({ events, games }) {
               <ol className="mt-3 space-y-3">
                 {monthEvents.map((event) => (
                   <li key={event.id} data-app-id={event.appId} className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[32px_minmax(0,1fr)_auto_64px] sm:gap-x-4">
-                    <CoverThumb appId={event.appId} name={event.name} headerImageUrl={headers.get(event.appId)} className="row-span-2 w-8 rounded sm:row-span-1" />
+                    <CoverThumb appId={event.appId} name={event.name} headerImageUrl={libraryGames.get(event.appId)?.headerImageUrl} capsuleImageUrl={libraryGames.get(event.appId)?.capsuleImageUrl} className="row-span-2 w-8 rounded sm:row-span-1" />
                     <GameButton appId={event.appId} name={event.name} className="text-[15px]" />
                     <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                       <StatusTag status={event.fromStatus} />

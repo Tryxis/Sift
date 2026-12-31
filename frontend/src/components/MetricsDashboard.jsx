@@ -203,7 +203,7 @@ export function MetricsDashboard({ games, scopedGames, filteredGames }) {
             <Panel as="ol" className="max-h-[26rem] space-y-4 overflow-y-auto p-4 sm:p-5">
               {metrics.dnf.breakdown.map((game) => (
                 <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5">
-                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="row-span-2 w-8 rounded" />
+                  <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="row-span-2 w-8 rounded" />
                   <button type="button" onClick={() => openDetails(game.appId)} className="-my-3 truncate py-3 text-left text-[15px] hover:underline fine:my-0 fine:py-0" title={game.name}>{game.name}</button>
                   <span className="font-mono text-[13px] tabular-nums text-muted-foreground">
                     {Math.round(game.percentThrough)}%<span className="ml-2 hidden sm:inline">{formatHours(Number(game.finishedHours))} of {formatHours(game.expected)}</span>

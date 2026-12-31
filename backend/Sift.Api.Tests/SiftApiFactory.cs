@@ -127,7 +127,7 @@ public class SiftApiFactory : WebApplicationFactory<Program>
         {
             writes.Add($"{steamId}/{appId}");
             return Task.FromResult(new LibraryGameResponse(
-                appId, "Test game", "https://example.test/header.jpg", null, 0, 0, null,
+                appId, "Test game", "https://example.test/header.jpg", null, null, null, 0, 0, null,
                 request.Status ?? BacklogStatus.Backlog, null, null, false, null, null, null, null, null, null,
                 false, null, false, [], null, null, null, null, null, AppKind.Game));
         }

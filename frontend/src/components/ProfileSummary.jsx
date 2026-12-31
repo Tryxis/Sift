@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, Eye, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { safeExternalUrl } from "@/lib/utils";
+import { heroSources } from "@/lib/covers";
 import { formatRelativeTime } from "@/lib/format";
 
 /** The game the header shows: the one played most in the last two weeks, else the one played last, else the most played. */
@@ -16,10 +17,7 @@ export function leadGame(games) {
 }
 
 function KeyArt({ game }) {
-  const sources = [
-    `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appId}/library_hero.jpg`,
-    game.headerImageUrl,
-  ].filter(Boolean);
+  const sources = heroSources(game);
   const [index, setIndex] = useState(0);
   if (index >= sources.length) return null;
   return (

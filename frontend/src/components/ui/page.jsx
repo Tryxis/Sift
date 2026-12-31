@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { coverTone } from "@/lib/coverTone";
+import { portraitSources } from "@/lib/covers";
 
 /**
  * Building blocks every library page shares, so the pages read as one system: one section heading
@@ -120,8 +121,8 @@ export function EmptyState({ title, children, action, art, className }) {
 }
 
 /** A portrait cover from Steam, falling back to the wide header art and then to a tinted tile with the initial. */
-export function CoverThumb({ appId, name, headerImageUrl, className }) {
-  const sources = [`https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`, headerImageUrl].filter(Boolean);
+export function CoverThumb({ appId, name, headerImageUrl, capsuleImageUrl, className }) {
+  const sources = portraitSources({ appId, capsuleImageUrl, headerImageUrl });
   const [index, setIndex] = useState(0);
   return (
     <span className={cn("relative block aspect-[2/3] shrink-0 overflow-hidden rounded-md bg-card-2", className)} aria-hidden="true">

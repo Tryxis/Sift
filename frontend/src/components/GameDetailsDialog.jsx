@@ -11,6 +11,7 @@ import { useGameStatusChange } from "@/hooks/useGameStatusChange";
 import { displayName, useFavourites } from "@/hooks/useFavourites";
 import { STATUSES, STATUS_META, getStatusMeta } from "@/lib/status";
 import { cn, safeExternalUrl } from "@/lib/utils";
+import { heroSources } from "@/lib/covers";
 import { FinishedHoursInput } from "./FinishedHoursInput";
 import { ProfileAvatar } from "./FriendsList";
 import { ProgressBar } from "./ProgressBar";
@@ -148,7 +149,7 @@ function TimeToBeatSummary({ game }) {
 }
 
 function KeyArt({ game }) {
-  const sources = [`https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appId}/library_hero.jpg`, game.headerImageUrl].filter(Boolean);
+  const sources = heroSources(game);
   const [index, setIndex] = useState(0);
   return (
     <div className="relative h-44 shrink-0 overflow-hidden bg-card-2 sm:h-56">

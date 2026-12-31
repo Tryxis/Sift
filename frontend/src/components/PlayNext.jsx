@@ -5,6 +5,7 @@ import { CoverThumb, EmptyState, Meter, PageSection, Panel, Segmented } from "@/
 import { minutesToHours } from "@/lib/format";
 import { addToQueuePatch, moveInQueue, queueOf } from "@/lib/queue";
 import { cn } from "@/lib/utils";
+import { heroSources } from "@/lib/covers";
 import { useGameActions } from "./GameActions";
 
 const LENGTHS = [
@@ -70,7 +71,7 @@ function QueueGrid({ queue, onUpdateGames, onOpen, readOnly }) {
         return (
           <li key={game.appId} className="min-w-0" data-app-id={game.appId}>
             <button type="button" onClick={() => onOpen(game.appId)} className="zoom-on-hover group relative block w-full overflow-hidden rounded-xl text-left" aria-label={`${index + 1}. ${game.name}. Open details`}>
-              <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="rounded-xl" />
+              <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="rounded-xl" />
               <span className="absolute left-2 top-2 flex h-8 min-w-8 items-center justify-center rounded-lg bg-accent px-2 font-mono text-[15px] font-medium text-accent-foreground">{index + 1}</span>
             </button>
             <p className="mt-3 truncate text-[15px] font-medium" title={game.name}>{game.name}</p>
@@ -128,7 +129,7 @@ function FeaturedPick({ entry, isPicked, onOpen, onQueue, onNotInterested, readO
   const { game, score } = entry;
   const hours = mainHours(game);
   const [artIndex, setArtIndex] = useState(0);
-  const art = [`https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appId}/library_hero.jpg`, game.headerImageUrl].filter(Boolean);
+  const art = heroSources(game);
   return (
     <Panel className="enter grid overflow-hidden md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" aria-live="polite">
       <button type="button" onClick={() => onOpen(game.appId)} className="zoom-on-hover relative block aspect-[16/7] overflow-hidden bg-card-2 md:aspect-auto md:min-h-[260px]" aria-label={`${game.name}. Open details`}>
@@ -272,7 +273,7 @@ export function PlayNext({ games, allGames }) {
                     <li key={game.appId} data-app-id={game.appId} className="grid grid-cols-[20px_40px_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-2.5 sm:grid-cols-[32px_40px_minmax(0,1fr)_140px_auto] sm:gap-4 sm:px-5">
                       <span className="font-mono text-[13px] tabular-nums text-dim">{index + 2}</span>
                       <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => openDetails(game.appId)} className="block w-10">
-                        <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} className="w-10 rounded" />
+                        <CoverThumb appId={game.appId} name={game.name} headerImageUrl={game.headerImageUrl} capsuleImageUrl={game.capsuleImageUrl} className="w-10 rounded" />
                       </button>
                       <button type="button" onClick={() => openDetails(game.appId)} className="min-w-0 text-left">
                         <span className="line-clamp-2 break-words text-[15px] hover:underline sm:line-clamp-1">{game.name}</span>

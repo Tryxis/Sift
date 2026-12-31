@@ -50,9 +50,9 @@ public sealed class MetadataEnrichmentJob(
             logger.LogInformation("Metadata enrichment started");
             var result = await enrichment.RunAsync(stoppingToken);
             logger.LogInformation(
-                "Metadata enrichment finished: {Reviews} review scores, {TimesToBeat} completion-time lookups, " +
+                "Metadata enrichment finished: {Artwork} apps' artwork checked, {Reviews} review scores, {TimesToBeat} completion-time lookups, " +
                 "{StoreDetails} store details, {Achievements} achievement summaries",
-                result.ReviewScoresUpdated, result.TimesToBeatUpdated, result.StoreDetailsUpdated, result.AchievementsUpdated);
+                result.ArtworkChecked, result.ReviewScoresUpdated, result.TimesToBeatUpdated, result.StoreDetailsUpdated, result.AchievementsUpdated);
         }
         // Timeouts surface as OperationCanceledException too; only shutdown should end the loop,
         // otherwise the exception escapes ExecuteAsync and .NET 8 stops the whole host.

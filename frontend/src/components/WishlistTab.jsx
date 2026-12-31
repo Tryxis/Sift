@@ -103,7 +103,7 @@ function WishCard({ item, rank }) {
         aria-label={`${item.name} on the Steam store (opens in a new tab)`}
       >
         <span className="relative block overflow-hidden rounded-xl">
-          <CoverThumb appId={item.appId} name={item.name} headerImageUrl={item.headerImageUrl} className="rounded-xl" />
+          <CoverThumb appId={item.appId} name={item.name} headerImageUrl={item.headerImageUrl} capsuleImageUrl={item.capsuleImageUrl} className="rounded-xl" />
           {rank != null && <span className="absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 font-mono text-[13px] font-medium">#{rank}</span>}
           {item.comingSoon && <span className="absolute left-2 top-2 rounded-md bg-background px-2 py-0.5 text-[13px] font-medium text-status-problem">Unreleased</span>}
           <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-background text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">

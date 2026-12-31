@@ -193,7 +193,8 @@ function drawLogo(ctx, x, y, size, colors) {
 //   background(ctx, W, H, art, frame)  paints behind everything
 //   cover(img) → image                 recolours the cover before it's drawn
 //   overlay(ctx, W, H, frame)          paints over everything (scanlines, grain)
-// `frame` carries the computed layout (cover box, content top) so decoration can line up with it.
+// `frame` carries the computed layout (cover box, content top) so decoration can line up with it,
+// plus optional `command` (the terminal prompt) and `year` (the editorial masthead).
 
 function nebula(ctx, W, H, stops) {
   stops.forEach(([cx, cy, r, color]) => {
@@ -275,6 +276,7 @@ export const SHARE_THEMES = [
     titleUpper: true,
     titleGradient: ["#2de2e6", "#f8b5ff", "#ff2975"],
     titleGlow: "rgba(255, 41, 117, 0.65)",
+    headerShadow: "rgba(9, 0, 20, 0.95)", // small heading text can sit on the sun
     labelFont: (s) => `700 ${s}px ${SANS}`,
     valueFont: (s) => `400 ${s}px ${RETRO}`,
     noteFont: (s) => `500 ${s}px ${SANS}`,
@@ -429,7 +431,7 @@ export const SHARE_THEMES = [
       ctx.fillStyle = "#2fa84f";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText("sift@steam:~$ ./share --now-playing", frame.pad, frame.cover.y - 26);
+      ctx.fillText(`sift@steam:~$ ${frame.command ?? "./share --now-playing"}`, frame.pad, frame.cover.y - 26);
     },
     overlay(ctx, W, H) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
@@ -481,7 +483,7 @@ export const SHARE_THEMES = [
       ctx.fillText("SIFT REVIEW", frame.pad, y - 16);
       ctx.textAlign = "right";
       ctx.fillStyle = "#c8402a";
-      ctx.fillText(new Date().getFullYear().toString(), W - frame.pad, y - 16);
+      ctx.fillText(String(frame.year ?? new Date().getFullYear()), W - frame.pad, y - 16);
       setSpacing(ctx, 0);
     },
   },
@@ -878,6 +880,308 @@ export function drawShareCard(canvas, { format = "post", themeId = DEFAULT_THEME
   return canvas;
 }
 
+// ---------------------------------------------------------------- the year's top games
+
+/** A small cover for a ranked row, recoloured at its drawn size so a theme's per-pixel pass stays cheap. */
+function drawThumb(ctx, theme, image, x, y, w, h) {
+  const r = Math.min(theme.coverRadius, 10);
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = "#181512";
+  ctx.fill();
+  ctx.clip();
+  if (image) {
+    const thumb = offscreen(w, h);
+    coverFit(thumb.getContext("2d"), image, 0, 0, thumb.width, thumb.height);
+    ctx.drawImage(theme.cover ? theme.cover(thumb) : thumb, x, y, w, h);
+  }
+  ctx.restore();
+  if (theme.coverStroke) {
+    roundRect(ctx, x, y, w, h, r);
+    ctx.lineWidth = Math.min(theme.coverStrokeWidth ?? 2, 2);
+    ctx.strokeStyle = theme.coverStroke;
+    ctx.stroke();
+  }
+}
+
+/** The hairline a theme draws between things: its rule, its tile edge, or its muted text colour. */
+function ruleColor(theme) {
+  return theme.rule ?? theme.tile?.stroke ?? theme.muted;
+}
+
+function drawGradientText(ctx, theme, text, x, baseline, size) {
+  if (theme.titleGradient) {
+    const g = ctx.createLinearGradient(0, baseline - size, 0, baseline);
+    theme.titleGradient.forEach((color, stop) => g.addColorStop(stop / (theme.titleGradient.length - 1), color));
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = theme.text;
+  }
+  ctx.fillText(text, x, baseline);
+}
+
+/**
+ * Draws a year's top games onto `canvas` (resized to the format): a heading, the #1 game featured
+ * with its cover, the rest as ranked rows, then optional stats for the year.
+ * content: { eyebrow, title, games: [{ name, value }], valueLabel, stats: [{ value, label }], byline, site, year }
+ * arts: each game's cover in the same order (null where none loaded).
+ */
+export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_THEME, content, arts = [] }) {
+  const { width: W, height: H } = SHARE_FORMATS[format];
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const story = format === "story";
+  const lead = arts[0] ?? null;
+  const hue = dominantHue(lead);
+  const theme = resolveTheme(SHARE_THEMES.find((t) => t.id === themeId) ?? SHARE_THEMES[0], hue);
+  const upper = (text) => (theme.titleUpper ? text.toUpperCase() : text);
+
+  // The same safe margins as a single game's card: a story keeps clear of Instagram's own UI.
+  const pad = story ? 96 : 84;
+  const top = story ? 250 : 96 + (theme.headroom ?? 0);
+  const footerH = 52;
+  const footerY = story ? H - 300 : H - 84 - footerH;
+  const innerW = W - pad * 2;
+  const bottom = footerY - (story ? 64 : 48);
+  const align = theme.align;
+  const textX = align === "center" ? W / 2 : pad;
+  const [first, ...rest] = content.games;
+
+  // Heading: a small eyebrow, the title on one line, then whose list it is.
+  const eyebrowSize = story ? 26 : 23;
+  const title = fitTitle(ctx, upper(content.title), theme.titleFont, innerW - (theme.titlePrefix ? 60 : 0), 1, story ? 88 : 74, story ? 48 : 40);
+  const titleLineH = title.size * 1.08;
+  const bylineSize = story ? 26 : 23;
+  const headerH = eyebrowSize * 1.7 + titleLineH + (content.byline ? bylineSize * 1.7 : 0);
+
+  const gaps = { header: story ? 60 : 40, hero: story ? 44 : 30, stats: story ? 52 : 34, column: story ? 36 : 28 };
+  // More than five games below #1 go in two columns, so each name stays readable at phone size.
+  const columns = rest.length > 5 ? 2 : 1;
+  const rowCount = Math.ceil(rest.length / columns);
+  const rowSizes = columns === 2
+    ? { min: story ? 112 : 84, preferred: story ? 140 : 100, max: story ? 160 : 116 }
+    : { min: story ? 100 : 72, preferred: story ? 124 : 90, max: story ? 140 : 104 };
+  const hero = { min: story ? 380 : 260, max: rest.length ? (story ? 620 : 430) : (story ? 860 : 660) };
+
+  // Rows get their preferred height first and #1 takes what's left; when that's too little, the
+  // year's stats are the first thing to give way.
+  const plan = (withStats) => {
+    const statsH = withStats && content.stats.length ? statsHeight(theme, content.stats, story) : 0;
+    const avail = bottom - top - headerH - gaps.header - (statsH ? statsH + gaps.stats : 0);
+    const rowsSpace = (rowH) => (rowCount ? gaps.hero + rowCount * rowH : 0);
+    const heroH = Math.min(hero.max, Math.max(hero.min, avail - rowsSpace(rowSizes.preferred)), avail);
+    const rowH = rowCount ? Math.min(rowSizes.max, (avail - heroH - gaps.hero) / rowCount) : 0;
+    return { statsH, heroH, rowH, fits: !rowCount || rowH >= rowSizes.min };
+  };
+  let layout = plan(true);
+  if (!layout.fits && layout.statsH) layout = plan(false);
+  const { statsH, heroH, rowH } = layout;
+
+  const used = headerH + gaps.header + heroH + (rowCount ? gaps.hero + rowH * rowCount : 0) + (statsH ? gaps.stats + statsH : 0);
+  const blockTop = top + Math.max(0, bottom - top - used) * 0.4;
+  const heroY = blockTop + headerH + gaps.header;
+  const coverH = heroH;
+  const coverW = Math.min(coverH * (2 / 3), innerW * 0.46);
+  const coverBox = { x: pad, y: heroY, w: coverW, h: coverH };
+  // Theme decoration lines up with #1 the way it does with a single game's cover. Themes that draw
+  // above the cover (the terminal prompt, the editorial masthead) take the heading in with it, so
+  // their decoration sits above the whole block rather than across the title.
+  const frame = {
+    pad,
+    cover: theme.headroom ? { x: pad, y: blockTop, w: innerW, h: heroY + heroH - blockTop } : { x: pad, y: heroY, w: innerW, h: heroH },
+    contentTop: heroY + heroH + gaps.hero,
+    hue,
+    command: "./share --top-games",
+    year: content.year,
+  };
+
+  theme.background?.(ctx, W, H, lead, frame);
+
+  // ---- heading
+  let y = blockTop;
+  const withHeaderShadow = (paint) => {
+    ctx.save();
+    if (theme.headerShadow) {
+      ctx.shadowColor = theme.headerShadow;
+      ctx.shadowBlur = 10;
+      paint(); // painted twice: one soft shadow isn't dark enough over the sun
+    }
+    paint();
+    ctx.restore();
+  };
+  ctx.font = theme.labelFont(eyebrowSize);
+  setSpacing(ctx, 4);
+  ctx.fillStyle = theme.accent;
+  ctx.textAlign = align;
+  ctx.textBaseline = "alphabetic";
+  withHeaderShadow(() => ctx.fillText(content.eyebrow.toUpperCase(), textX, y + eyebrowSize));
+  setSpacing(ctx, 0);
+  y += eyebrowSize * 1.7;
+
+  ctx.save();
+  ctx.font = theme.titleFont(title.size);
+  setSpacing(ctx, theme.titleSpacing ?? -0.5);
+  ctx.textAlign = align;
+  if (theme.titleGlow) {
+    ctx.shadowColor = theme.titleGlow;
+    ctx.shadowBlur = 26;
+  }
+  drawGradientText(ctx, theme, `${theme.titlePrefix ?? ""}${title.lines[0]}`, textX, y + titleLineH * 0.8, title.size);
+  ctx.restore();
+  setSpacing(ctx, 0);
+  y += titleLineH;
+
+  if (content.byline) {
+    ctx.font = theme.labelFont(bylineSize);
+    ctx.fillStyle = theme.headerShadow ? theme.text : theme.muted;
+    ctx.textAlign = align;
+    withHeaderShadow(() => ctx.fillText(content.byline, textX, y + bylineSize * 1.3));
+  }
+
+  // ---- #1: its cover, with the rank, name and hours beside it
+  if (theme.tile) {
+    ctx.save();
+    roundRect(ctx, pad - 1, heroY, innerW + 2, heroH, Math.max(theme.coverRadius, theme.tile.radius));
+    ctx.fillStyle = theme.tile.fill;
+    ctx.fill();
+    ctx.restore();
+  }
+  drawCover(ctx, theme, lead && theme.cover ? theme.cover(lead) : lead, coverBox);
+
+  const sideX = pad + coverW + (story ? 48 : 40);
+  const sideW = pad + innerW - sideX - (theme.tile ? 28 : 0);
+  const badgeH = story ? 56 : 48;
+  const name = fitTitle(ctx, upper(first.name), theme.titleFont, sideW, 3, story ? 72 : 60, story ? 38 : 32);
+  const nameLineH = name.size * 1.1;
+  const valueSize = story ? 60 : 50;
+  const valueLabelSize = story ? 24 : 21;
+  const sideH = badgeH + 26 + name.lines.length * nameLineH + (first.value ? 22 + valueSize + valueLabelSize * 1.6 : 0);
+  let sy = heroY + Math.max(0, (heroH - sideH) / 2);
+
+  drawBadges(ctx, theme, [{ label: "No. 1", color: theme.accent }], sideX, sy, badgeH, sideW, "left");
+  sy += badgeH + 26;
+  ctx.save();
+  ctx.font = theme.titleFont(name.size);
+  setSpacing(ctx, theme.titleSpacing ?? -0.5);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  if (theme.titleGlow) {
+    ctx.shadowColor = theme.titleGlow;
+    ctx.shadowBlur = 22;
+  }
+  name.lines.forEach((line, i) => drawGradientText(ctx, theme, line, sideX, sy + nameLineH * (i + 1) - nameLineH * 0.22, name.size));
+  ctx.restore();
+  setSpacing(ctx, 0);
+  sy += name.lines.length * nameLineH;
+  if (first.value) {
+    sy += 22;
+    ctx.font = theme.valueFont(valueSize);
+    ctx.fillStyle = theme.text;
+    ctx.textAlign = "left";
+    ctx.fillText(first.value, sideX, sy + valueSize * 0.85);
+    if (content.valueLabel) {
+      ctx.font = theme.labelFont(valueLabelSize);
+      setSpacing(ctx, 2);
+      ctx.fillStyle = theme.muted;
+      ctx.fillText(content.valueLabel.toUpperCase(), sideX, sy + valueSize + valueLabelSize * 1.3);
+      setSpacing(ctx, 0);
+    }
+  }
+
+  // ---- the rest: rank, cover, name, hours. One column reads across; two stack the hours under the name.
+  if (rowCount) {
+    y = frame.contentTop;
+    const colW = (innerW - gaps.column * (columns - 1)) / columns;
+    const rankSize = Math.round(Math.min(rowH * 0.4, story ? 52 : 44));
+    ctx.font = theme.valueFont(rankSize);
+    const rankW = ctx.measureText(String(content.games.length)).width + 6;
+    const thumbH = rowH - Math.max(14, rowH * 0.18);
+    const thumbW = thumbH * (2 / 3);
+    const nameSize = Math.round(Math.min(rowH * (columns === 2 ? 0.3 : 0.38), story ? 40 : 34));
+    const valueSize = Math.round(nameSize * (columns === 2 ? 0.86 : 0.92));
+    const nameLineH = nameSize * 1.15;
+
+    rest.forEach((game, i) => {
+      const col = columns === 2 ? Math.floor(i / rowCount) : 0;
+      const row = columns === 2 ? i % rowCount : i;
+      const x = pad + col * (colW + gaps.column);
+      const rowY = y + row * rowH;
+      const mid = rowY + rowH / 2;
+      if (row > 0) {
+        ctx.save();
+        ctx.globalAlpha = theme.rule ? 1 : 0.35;
+        ctx.fillStyle = ruleColor(theme);
+        ctx.fillRect(x, rowY, colW, 1.5);
+        ctx.restore();
+      }
+      ctx.textBaseline = "middle";
+      ctx.font = theme.valueFont(rankSize);
+      ctx.fillStyle = theme.accent;
+      ctx.textAlign = "left";
+      ctx.fillText(String(i + 2), x, mid + 2);
+
+      const thumbX = x + rankW + 12;
+      drawThumb(ctx, theme, arts[i + 1] ?? null, thumbX, mid - thumbH / 2, thumbW, thumbH);
+      const nameX = thumbX + thumbW + (story ? 24 : 20);
+      const right = x + colW;
+
+      if (columns === 1) {
+        let valueW = 0;
+        if (game.value) {
+          ctx.font = theme.valueFont(valueSize);
+          valueW = ctx.measureText(game.value).width;
+          ctx.fillStyle = theme.muted;
+          ctx.textAlign = "right";
+          ctx.fillText(game.value, right, mid + 2);
+        }
+        ctx.font = theme.titleFont(nameSize);
+        setSpacing(ctx, theme.titleUpper ? 0 : -0.3);
+        ctx.fillStyle = theme.text;
+        ctx.textAlign = "left";
+        ctx.fillText(ellipsize(ctx, upper(game.name), right - nameX - (valueW ? valueW + 28 : 0)), nameX, mid + 2);
+        setSpacing(ctx, 0);
+        return;
+      }
+
+      ctx.font = theme.titleFont(nameSize);
+      setSpacing(ctx, theme.titleUpper ? 0 : -0.3);
+      // A long name wraps to a second, tighter line when the row has the height; otherwise it's cut.
+      const tightLineH = nameSize * 1.04;
+      const canWrap = rowH - 2 >= tightLineH * 2 + (game.value ? 4 + valueSize : 0);
+      const lines = wrapLines(ctx, upper(game.name), right - nameX, canWrap ? 2 : 1);
+      const lineH = lines.length > 1 ? tightLineH : nameLineH;
+      const blockH = lines.length * lineH + (game.value ? (lines.length > 1 ? 4 : 6) + valueSize : 0);
+      let ty = mid - blockH / 2;
+      ctx.fillStyle = theme.text;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      lines.forEach((line) => {
+        ctx.fillText(line, nameX, ty + nameSize * 0.9);
+        ty += lineH;
+      });
+      setSpacing(ctx, 0);
+      if (game.value) {
+        ctx.font = theme.valueFont(valueSize);
+        ctx.fillStyle = theme.muted;
+        ctx.fillText(game.value, nameX, ty + (lines.length > 1 ? 4 : 6) + valueSize * 0.85);
+      }
+    });
+    y += rowCount * rowH;
+  } else {
+    y = heroY + heroH;
+  }
+
+  if (statsH) {
+    y += gaps.stats;
+    drawStats(ctx, theme, content.stats, pad, y, innerW, story, align);
+  }
+
+  drawFooter(ctx, theme, content.site, pad, footerY, innerW, align);
+  theme.overlay?.(ctx, W, H, frame);
+  return canvas;
+}
+
 /** Loads the first of `urls` that works, as a CORS-clean image (so the canvas can be exported). */
 export function loadFirstImage(urls) {
   return urls.filter(Boolean).reduce(
@@ -893,10 +1197,13 @@ export function loadFirstImage(urls) {
   );
 }
 
-/** Steam's tall library art first (it suits 4:5 and 9:16), then the wide store header. */
-export function coverUrls(appId, headerImageUrl) {
+/**
+ * Steam's tall library art first (it suits 4:5 and 9:16), then the wide store header. The server's
+ * store-asset URL leads, since most art now lives under hashed folders the fixed paths miss.
+ */
+export function coverUrls({ appId, capsuleImageUrl, headerImageUrl }) {
   const base = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}`;
-  return [`${base}/library_600x900_2x.jpg`, `${base}/library_600x900.jpg`, headerImageUrl, `${base}/header.jpg`];
+  return [capsuleImageUrl, `${base}/library_600x900_2x.jpg`, `${base}/library_600x900.jpg`, headerImageUrl, `${base}/header.jpg`];
 }
 
 /** Waits for the faces a theme draws with, so the first render isn't in a fallback font. */

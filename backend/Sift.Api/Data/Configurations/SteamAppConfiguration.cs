@@ -15,5 +15,9 @@ public sealed class SteamAppConfiguration : IEntityTypeConfiguration<SteamApp>
         builder.Property(a => a.AppId).ValueGeneratedNever();
         builder.Property(a => a.Name).HasMaxLength(256).IsRequired();
         builder.Property(a => a.IconHash).HasMaxLength(64);
+        builder.Property(a => a.AssetUrlFormat).HasMaxLength(256);
+        builder.Property(a => a.HeaderAsset).HasMaxLength(256);
+        builder.Property(a => a.CapsuleAsset).HasMaxLength(256);
+        builder.Property(a => a.HeroAsset).HasMaxLength(256);
     }
 }

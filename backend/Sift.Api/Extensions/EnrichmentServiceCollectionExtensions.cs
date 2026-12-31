@@ -52,6 +52,7 @@ public static class EnrichmentServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(20);
         });
 
+        services.AddScoped<IStoreArtworkService, StoreArtworkService>();
         services.AddScoped<IReviewScoreService, ReviewScoreService>();
         services.AddScoped<IHowLongToBeatService, HowLongToBeatService>();
         services.AddScoped<IStoreDetailsEnrichmentService, StoreDetailsEnrichmentService>();
