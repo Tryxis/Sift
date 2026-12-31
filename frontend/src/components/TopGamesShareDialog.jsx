@@ -56,8 +56,8 @@ export function buildTopGamesContent({ year, games, totals, options, profileName
   const count = games.length;
   return {
     year,
-    eyebrow: `My ${year} in games`,
-    title: count === 1 ? "Top game" : `Top ${count} games`,
+    title: `Year in Review: ${year}`,
+    subheading: count === 1 ? "Top game" : `Top ${count} games`,
     games: games.map((game) => ({ name: game.name, value: options.hours && game.minutes > 0 ? formatHours(game.minutes) : null })),
     valueLabel: `played in ${year}`,
     stats: options.stats
@@ -249,7 +249,7 @@ function TopGamesBody({ year, games, yearMinutes, totals }) {
   );
   const arts = useMemo(() => chosen.map((game) => covers.get(game.appId) ?? null), [chosen, covers]);
   const draw = useCallback((canvas, options) => drawTopGamesCard(canvas, { ...options, content, arts }), [content, arts]);
-  const fileName = useCallback((format) => `sift-top-games-${year}-${format}.png`, [year]);
+  const fileName = useCallback((format) => `sift-year-in-review-${year}-${format}.png`, [year]);
 
   const pick = (slot, appId) => {
     changePicks((next) => {
@@ -271,11 +271,11 @@ function TopGamesBody({ year, games, yearMinutes, totals }) {
 
   return (
     <SharePanel
-      title={`Your top games of ${year}`}
+      title="Year in Review"
       description="Pick the games that made your year, in your order."
-      previewLabel={`Share image preview: your top ${chosen.length} games of ${year}`}
+      previewLabel={`Share image preview: Year in Review ${year}, your top ${chosen.length} games`}
       fileName={fileName}
-      shareTitle={`My top games of ${year}`}
+      shareTitle={`My ${year} Year in Review`}
       settings={settings}
       onUpdate={update}
       isLoading={isLoading}

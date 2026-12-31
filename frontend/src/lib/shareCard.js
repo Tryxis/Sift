@@ -923,7 +923,7 @@ function drawGradientText(ctx, theme, text, x, baseline, size) {
 /**
  * Draws a year's top games onto `canvas` (resized to the format): a heading, the #1 game featured
  * with its cover, the rest as ranked rows, then optional stats for the year.
- * content: { eyebrow, title, games: [{ name, value }], valueLabel, stats: [{ value, label }], byline, site, year }
+ * content: { title, subheading, games: [{ name, value }], valueLabel, stats: [{ value, label }], byline, site, year }
  * arts: each game's cover in the same order (null where none loaded).
  */
 export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_THEME, content, arts = [] }) {
@@ -948,12 +948,13 @@ export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_TH
   const textX = align === "center" ? W / 2 : pad;
   const [first, ...rest] = content.games;
 
-  // Heading: a small eyebrow, the title on one line, then whose list it is.
-  const eyebrowSize = story ? 26 : 23;
-  const title = fitTitle(ctx, upper(content.title), theme.titleFont, innerW - (theme.titlePrefix ? 60 : 0), 1, story ? 88 : 74, story ? 48 : 40);
+  // Heading: the title on one line and whose list it is; then a small label over the games.
+  const title = fitTitle(ctx, upper(content.title), theme.titleFont, innerW - (theme.titlePrefix ? 60 : 0), 1, story ? 88 : 74, story ? 44 : 36);
   const titleLineH = title.size * 1.08;
   const bylineSize = story ? 26 : 23;
-  const headerH = eyebrowSize * 1.7 + titleLineH + (content.byline ? bylineSize * 1.7 : 0);
+  const subSize = story ? 26 : 23;
+  const subH = content.subheading ? subSize * 1.9 : 0;
+  const headerH = titleLineH + (content.byline ? bylineSize * 1.7 : 0);
 
   const gaps = { header: story ? 60 : 40, hero: story ? 44 : 30, stats: story ? 52 : 34, column: story ? 36 : 28 };
   // More than five games below #1 go in two columns, so each name stays readable at phone size.
@@ -968,7 +969,7 @@ export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_TH
   // year's stats are the first thing to give way.
   const plan = (withStats) => {
     const statsH = withStats && content.stats.length ? statsHeight(theme, content.stats, story) : 0;
-    const avail = bottom - top - headerH - gaps.header - (statsH ? statsH + gaps.stats : 0);
+    const avail = bottom - top - headerH - gaps.header - subH - (statsH ? statsH + gaps.stats : 0);
     const rowsSpace = (rowH) => (rowCount ? gaps.hero + rowCount * rowH : 0);
     const heroH = Math.min(hero.max, Math.max(hero.min, avail - rowsSpace(rowSizes.preferred)), avail);
     const rowH = rowCount ? Math.min(rowSizes.max, (avail - heroH - gaps.hero) / rowCount) : 0;
@@ -978,9 +979,9 @@ export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_TH
   if (!layout.fits && layout.statsH) layout = plan(false);
   const { statsH, heroH, rowH } = layout;
 
-  const used = headerH + gaps.header + heroH + (rowCount ? gaps.hero + rowH * rowCount : 0) + (statsH ? gaps.stats + statsH : 0);
+  const used = headerH + gaps.header + subH + heroH + (rowCount ? gaps.hero + rowH * rowCount : 0) + (statsH ? gaps.stats + statsH : 0);
   const blockTop = top + Math.max(0, bottom - top - used) * 0.4;
-  const heroY = blockTop + headerH + gaps.header;
+  const heroY = blockTop + headerH + gaps.header + subH;
   const coverH = heroH;
   const coverW = Math.min(coverH * (2 / 3), innerW * 0.46);
   const coverBox = { x: pad, y: heroY, w: coverW, h: coverH };
@@ -992,7 +993,7 @@ export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_TH
     cover: theme.headroom ? { x: pad, y: blockTop, w: innerW, h: heroY + heroH - blockTop } : { x: pad, y: heroY, w: innerW, h: heroH },
     contentTop: heroY + heroH + gaps.hero,
     hue,
-    command: "./share --top-games",
+    command: "./share --year-in-review",
     year: content.year,
   };
 
@@ -1010,15 +1011,7 @@ export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_TH
     paint();
     ctx.restore();
   };
-  ctx.font = theme.labelFont(eyebrowSize);
-  setSpacing(ctx, 4);
-  ctx.fillStyle = theme.accent;
-  ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
-  withHeaderShadow(() => ctx.fillText(content.eyebrow.toUpperCase(), textX, y + eyebrowSize));
-  setSpacing(ctx, 0);
-  y += eyebrowSize * 1.7;
-
   ctx.save();
   ctx.font = theme.titleFont(title.size);
   setSpacing(ctx, theme.titleSpacing ?? -0.5);
@@ -1037,6 +1030,16 @@ export function drawTopGamesCard(canvas, { format = "post", themeId = DEFAULT_TH
     ctx.fillStyle = theme.headerShadow ? theme.text : theme.muted;
     ctx.textAlign = align;
     withHeaderShadow(() => ctx.fillText(content.byline, textX, y + bylineSize * 1.3));
+  }
+
+  // ---- the games' label, just above #1
+  if (content.subheading) {
+    ctx.font = theme.labelFont(subSize);
+    setSpacing(ctx, 4);
+    ctx.fillStyle = theme.accent;
+    ctx.textAlign = align;
+    withHeaderShadow(() => ctx.fillText(content.subheading.toUpperCase(), textX, heroY - subSize * 0.75));
+    setSpacing(ctx, 0);
   }
 
   // ---- #1: its cover, with the rank, name and hours beside it
